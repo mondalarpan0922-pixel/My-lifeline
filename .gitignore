@@ -1,0 +1,5 @@
+my-portrait.js
+*.png
+*.zip
+.DS_Store
+__pycache__/

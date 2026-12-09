@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ENMI — ASCII | Living Typographic Portraits</title>
+  <meta name="description" content="Interactive kinetic ASCII portrait studio built with HTML5 Canvas. Transforms photographs into living, breathing typographic art locally in your browser." />
+  <meta name="theme-color" content="#050505" />
+  <meta name="color-scheme" content="dark light" />
+  <link rel="stylesheet" href="style.css?v=7" />
+</head>
+<body>
+  <!-- Loading Splash -->
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader-inner">
+      <div class="loader-glyph" aria-hidden="true">.:-=+*?7%8@0</div>
+      <div class="loader-brand">ENMI — ASCII</div>
+      <div class="loader-tagline">Living Typographic Portraits</div>
+      <div class="loader-bar" aria-hidden="true"><span class="loader-fill"></span></div>
+    </div>
+  </div>
+
+  <!-- Full-Viewport Interactive Canvas -->
+  <canvas id="portrait" aria-label="Interactive animated ASCII portrait canvas"></canvas>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropzone" class="dropzone" hidden aria-hidden="true">
+    <div class="dropzone-box">
+      <span class="dropzone-eyebrow">LOCAL CLIENT-SIDE ENGINE</span>
+      <p class="dropzone-title">Drop photograph to render ASCII portrait</p>
+      <p class="dropzone-sub">Decoded privately in your browser. Zero uploads.</p>
+    </div>
+  </div>
+
+  <!-- Hidden File Input -->
+  <input id="picker" type="file" accept="image/*" hidden />
+
+  <!-- Top Navigation Header -->
+  <header id="topbar" class="topbar" data-ui-chrome>
+    <div class="topbar-left">
+      <button type="button" id="brand-btn" class="brand-btn" title="Return to welcome screen">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-name">ENMI — ASCII</span>
+      </button>
+      <span id="status-pill" class="status-pill">RAILWAY</span>
+    </div>
+    <nav class="topbar-nav" aria-label="Primary navigation">
+      <button type="button" id="nav-workspace" class="nav-btn">Stage</button>
+      <button type="button" id="nav-controls" class="nav-btn" aria-expanded="false" aria-controls="controls-panel">Controls</button>
+      <button type="button" id="nav-about" class="nav-btn" aria-expanded="false" aria-controls="about-panel">About</button>
+      <label for="picker" class="nav-btn nav-btn-upload" tabindex="0" role="button" aria-label="Upload a photograph">
+        <span>Upload<span class="hide-xs"> Photo</span></span>
+      </label>
+    </nav>
+  </header>
+
+  <!-- Welcome Overlay -->
+  <main id="welcome" class="welcome" hidden data-ui-chrome>
+    <section class="welcome-card" aria-labelledby="welcome-title">
+      <div class="welcome-eyebrow">KINETIC ASCII PORTRAIT ENGINE</div>
+      <h1 id="welcome-title">ENMI — ASCII</h1>
+      <p class="welcome-tagline">Where Light &amp; Character Become Motion.</p>
+      <p class="welcome-desc">
+        Turn any portrait into a reactive, breathing typographic artwork powered by HTML5 Canvas—featuring real-time luminance mapping, eye tracking, blinking, wind-swept hair strands, selectable glyph palettes, and instant PNG export.
+      </p>
+      <div class="welcome-actions">
+        <button type="button" id="explore-btn" class="btn btn-primary">
+          Enter Portrait Stage
+        </button>
+        <label for="picker" class="btn btn-secondary" tabindex="0" role="button">
+          Upload Your Photo
+        </label>
+      </div>
+      <p class="welcome-hint">
+        Drop any image onto the stage · Move cursor to steer gaze · Click for shockwave ripples
+      </p>
+    </section>
+  </main>
+
+  <!-- Bottom Chrome Stack -->
+  <div class="bottom-chrome">
+    <div id="toast" class="toast" hidden data-ui-chrome role="status" aria-live="polite"></div>
+
+    <div id="workspace-dock" class="workspace-dock" hidden data-ui-chrome aria-label="Portrait stage controls">
+      <div class="dock-inner">
+        <label for="picker" class="dock-btn dock-btn-primary" tabindex="0" role="button" title="Choose a photograph">
+          <span>Upload</span>
+        </label>
+        <button type="button" id="btn-replay" class="dock-btn" title="Replay reveal animation (R)">
+          <span>Replay</span>
+          <kbd>R</kbd>
+        </button>
+        <button type="button" id="btn-calib" class="dock-btn" title="Calibrate eyes and chin (C)">
+          <span>Calibrate</span>
+          <kbd>C</kbd>
+        </button>
+        <button type="button" id="btn-debug" class="dock-btn" aria-pressed="false" title="Toggle debug geometry overlay (D)">
+          <span>Debug</span>
+          <kbd>D</kbd>
+        </button>
+        <button type="button" id="btn-theme" class="dock-btn" title="Switch Dark / Paper theme (T)">
+          <span id="theme-label">Dark</span>
+          <kbd>T</kbd>
+        </button>
+        <button type="button" id="btn-controls" class="dock-btn" aria-expanded="false" aria-controls="controls-panel" title="Open engine controls">
+          <span>Tune</span>
+        </button>
+        <button type="button" id="btn-export" class="dock-btn" title="Export current frame as PNG (S)">
+          <span>Export PNG</span>
+          <kbd>S</kbd>
+        </button>
+      </div>
+    </div>
+
+    <footer id="site-footer" class="site-footer" data-ui-chrome>
+      <div class="footer-left">
+        <span class="footer-brand">ENMI — ASCII</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span class="footer-tagline">Living Typographic Portraits</span>
+      </div>
+      <div class="footer-right">
+        <span>100% Client-Side Canvas 2D</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a class="footer-link" href="https://github.com/mondalarpan0922-pixel/My-lifeline" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>Press <kbd class="inline-kbd">C</kbd> Calibrate · <kbd class="inline-kbd">S</kbd> Save</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Engine Controls Drawer -->
+  <aside id="controls-panel" class="side-panel" hidden data-ui-chrome aria-labelledby="controls-title">
+    <div class="panel-header">
+      <div>
+        <div class="panel-eyebrow">ENGINE PARAMETERS</div>
+        <h2 id="controls-title">Animation &amp; Style</h2>
+      </div>
+      <div class="panel-header-actions">
+        <button type="button" id="btn-reset-controls" class="text-btn">Reset</button>
+        <button type="button" id="btn-close-controls" class="icon-btn" aria-label="Close controls panel">✕</button>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <div class="telemetry-row" id="telemetry-info">
+        <span id="telemetry-source">Source: Railway Platform Portrait</span>
+        <span id="telemetry-grid">Grid: —</span>
+      </div>
+
+      <!-- Quick Presets -->
+      <div class="preset-block">
+        <div class="control-head"><span>Presets</span></div>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn" data-preset="editorial">Editorial</button>
+          <button type="button" class="preset-btn" data-preset="breeze">Warm Breeze</button>
+          <button type="button" class="preset-btn" data-preset="matrix">Phosphor</button>
+          <button type="button" class="preset-btn" data-preset="print">Minimal Print</button>
+        </div>
+      </div>
+
+      <!-- Palette & Color Mode -->
+      <div class="select-grid">
+        <div class="select-field">
+          <label for="ctrl-palette">Glyph Palette</label>
+          <select id="ctrl-palette">
+            <option value="classic">Classic ASCII</option>
+            <option value="blocks">Shade Blocks</option>
+            <option value="katakana">Katakana</option>
+            <option value="binary">Binary 01</option>
+            <option value="minimal">Minimal Dots</option>
+          </select>
+        </div>
+        <div class="select-field">
+          <label for="ctrl-colormode">Color Grade</label>
+          <select id="ctrl-colormode">
+            <option value="photo">True Photo</option>
+            <option value="amber">Warm Amber</option>
+            <option value="mono">Monochrome</option>
+            <option value="phosphor">Phosphor</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-breathing">Breathing Intensity</label>
+          <output id="val-breathing" for="ctrl-breathing">100%</output>
+        </div>
+        <input id="ctrl-breathing" type="range" min="0" max="200" step="5" value="100" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-hair">Hair Movement</label>
+          <output id="val-hair" for="ctrl-hair">100%</output>
+        </div>
+        <input id="ctrl-hair" type="range" min="0" max="200" step="5" value="100" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-wind">Wind Intensity</label>
+          <output id="val-wind" for="ctrl-wind">100%</output>
+        </div>
+        <input id="ctrl-wind" type="range" min="0" max="250" step="5" value="100" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-density">Character Density</label>
+          <output id="val-density" for="ctrl-density">100%</output>
+        </div>
+        <input id="ctrl-density" type="range" min="60" max="150" step="5" value="100" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-brightness">ASCII Brightness</label>
+          <output id="val-brightness" for="ctrl-brightness">100%</output>
+        </div>
+        <input id="ctrl-brightness" type="range" min="60" max="150" step="5" value="100" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-glow">Glow Intensity</label>
+          <output id="val-glow" for="ctrl-glow">70%</output>
+        </div>
+        <input id="ctrl-glow" type="range" min="0" max="200" step="5" value="70" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-head">
+          <label for="ctrl-photoblend">Photo Clarity Underlay</label>
+          <output id="val-photoblend" for="ctrl-photoblend">0%</output>
+        </div>
+        <input id="ctrl-photoblend" type="range" min="0" max="80" step="2" value="0" />
+      </div>
+
+      <div class="toggle-list">
+        <label class="toggle-row" for="ctrl-subject-focus">
+          <span>Subject Focus (Dim Backdrop)</span>
+          <input id="ctrl-subject-focus" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" for="ctrl-eye-tracking">
+          <span>Eye Tracking &amp; Blinking</span>
+          <input id="ctrl-eye-tracking" type="checkbox" />
+        </label>
+        <label class="toggle-row" for="ctrl-bg-animation">
+          <span>Backdrop ASCII Waves</span>
+          <input id="ctrl-bg-animation" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" for="ctrl-cutout">
+          <span>Auto Backdrop Cutout</span>
+          <input id="ctrl-cutout" type="checkbox" />
+        </label>
+      </div>
+
+      <div class="panel-actions-grid">
+        <button type="button" id="panel-calib-btn" class="panel-action-btn">Calibrate Eyes &amp; Chin (C)</button>
+        <button type="button" id="panel-railway-btn" class="panel-action-btn">Load Railway Portrait</button>
+        <button type="button" id="panel-sample-btn" class="panel-action-btn">Load Studio Sample</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- About Drawer -->
+  <aside id="about-panel" class="side-panel" hidden data-ui-chrome aria-labelledby="about-title">
+    <div class="panel-header">
+      <div>
+        <div class="panel-eyebrow">PROJECT DOSSIER</div>
+        <h2 id="about-title">About ENMI — ASCII</h2>
+      </div>
+      <button type="button" id="btn-close-about" class="icon-btn" aria-label="Close about panel">✕</button>
+    </div>
+
+    <div class="panel-body about-body">
+      <p>
+        <strong>ENMI — ASCII</strong> transforms photographs into reactive, kinetic typographic portraits directly inside your browser using Vanilla JavaScript and the HTML5 Canvas 2D API.
+      </p>
+      <p>
+        Every frame combines local-contrast luminance mapping, edge feathering, natural breathing, strand-level hair wind physics, blinking eyes that follow your cursor, and interactive ripple shockwaves.
+      </p>
+
+      <div class="about-block">
+        <h3>Privacy &amp; Zero Dependencies</h3>
+        <p>
+          Uploaded photos are decoded locally via <code>FileReader</code> and sampled in memory. Nothing leaves your computer.
+        </p>
+      </div>
+
+      <div class="about-block">
+        <h3>Keyboard Shortcuts</h3>
+        <dl class="shortcut-list">
+          <div><dt><kbd>C</kbd></dt><dd>Calibrate left eye, right eye, and chin</dd></div>
+          <div><dt><kbd>D</kbd></dt><dd>Toggle debug geometry overlay</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>Switch Dark / Paper theme</dd></div>
+          <div><dt><kbd>S</kbd></dt><dd>Save current frame as PNG</dd></div>
+          <div><dt><kbd>R</kbd></dt><dd>Replay scramble reveal animation</dd></div>
+          <div><dt><kbd>ESC</kbd></dt><dd>Cancel calibration / close drawer</dd></div>
+        </dl>
+      </div>
+    </div>
+  </aside>
+
+  <script src="portrait-config.js?v=7"></script>
+  <script src="railway-portrait.js?v=7" onerror="this.remove()"></script>
+  <script src="my-portrait.js" onerror="this.remove()"></script>
+  <script src="engine.js?v=7"></script>
+</body>
+</html>
