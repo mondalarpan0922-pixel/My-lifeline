@@ -6,7 +6,7 @@
   "use strict";
 
   const PALETTES = {
-    classic: "  .:-~=+*?!7%8@0",
+    classic: "  .,:;+*?%#8@",
     blocks: "  \u2591\u2592\u2593\u2588",
     katakana: "  .\uff65\uff70\uff72\uff73\uff76\uff77\uff78\uff79\uff7a\uff7b\uff7c\uff7d",
     binary: "   .01",
@@ -17,7 +17,7 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Courier New', ui-monospace, Menlo, monospace";
   const CHAR_ASPECT = 0.6;
-  const CHAR_SIZE = 6.2;
+  const CHAR_SIZE = 5.0;
   const REVEAL_SECONDS = 3.2;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -48,7 +48,7 @@
     windIntensity: 1.0,
     density: 1.0,
     brightness: 1.05,
-    glowIntensity: 0.7,
+    glowIntensity: 0.45,
     photoBlend: 0.0,
     subjectFocus: true,
     eyeTracking: false,
@@ -66,7 +66,7 @@
       windIntensity: 1.0,
       density: 1.0,
       brightness: 1.05,
-      glowIntensity: 0.7,
+      glowIntensity: 0.45,
       photoBlend: 0.0,
       subjectFocus: true,
       eyeTracking: false,
@@ -307,8 +307,8 @@
     const imgAspect = image.width / image.height;
     const portraitH = Math.min(stage.h * 0.96, (stage.w * 0.96) / imgAspect);
     const effectiveCharSize = CHAR_SIZE / controls.density;
-    const maxRows = Math.round(195 * Math.max(1, controls.density));
-    rows = clamp(Math.round(portraitH / effectiveCharSize), 44, maxRows);
+    const maxRows = Math.round(230 * Math.max(1, controls.density));
+    rows = clamp(Math.round(portraitH / effectiveCharSize), 52, maxRows);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows;
     cellW = cellH * CHAR_ASPECT;
@@ -375,7 +375,7 @@
         const detail = base - localMean(c, r);
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
         const inSubject = fd < 2.6 || (r / rows > 0.5 && fd < 4.2) || (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
-        const detailBoost = fd < 1.8 ? 1.35 : inSubject ? 1.05 : 0.45;
+        const detailBoost = fd < 1.8 ? 0.72 : inSubject ? 0.42 : 0.15;
         const lum = clamp(base + detail * detailBoost, 0, 1);
 
         const cell = { c, r, R, G, B, lum, fd, inSubject };
@@ -536,27 +536,31 @@
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       const bgAtten = controls.subjectFocus && !cell.inSubject && cell.fd !== undefined
-        ? 1 - 0.58 * smooth(2.0, 4.0, cell.fd)
+        ? 1 - 0.62 * smooth(2.0, 3.8, cell.fd)
         : 1;
-      const mappedLum = clamp(lum * bright * (0.65 + 0.35 * bgAtten), 0, 1);
-      const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.02) / 0.96, 0, 1);
-      const ink = (0.14 + 0.86 * Math.pow(n, 0.86)) * (0.45 + 0.55 * cell.fade);
+      const baseBright = clamp(lum * bright, 0, 1);
+      const mappedLum = theme === "dark"
+        ? baseBright * bgAtten
+        : baseBright + (1 - baseBright) * (1 - bgAtten) * 0.72;
+      const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.03) / 0.94, 0, 1);
+      const ink = (0.14 + 0.86 * Math.pow(n, 0.84)) * (0.45 + 0.55 * cell.fade);
       cell.ink = ink;
-      cell.renderAlpha = cell.fade * (0.52 + 0.48 * bgAtten);
+      cell.renderAlpha = cell.fade * (0.32 + 0.68 * bgAtten);
       cell.ch = cell.wisp || ramp[clamp(Math.round(ink * (ramp.length - 1)), 0, ramp.length - 1)];
 
       const grey = (R + G + B) / 3;
-      let r = grey + (R - grey) * 1.28;
-      let g = grey + (G - grey) * 1.28;
-      let b = grey + (B - grey) * 1.28;
+      const sat = theme === "dark" ? 1.32 : 1.48;
+      let r = grey + (R - grey) * sat;
+      let g = grey + (G - grey) * sat;
+      let b = grey + (B - grey) * sat;
       if (mode === "amber") { r = 255; g = 188; b = 95; }
       else if (mode === "phosphor") { r = 90; g = 255; b = 155; }
       else if (mode === "mono") { r = g = b = theme === "dark" ? 245 : 22; }
 
       const m = Math.max(r, g, b, 1);
       const value = theme === "dark"
-        ? clamp((68 + Math.pow(ink, 0.85) * 187) * (0.65 + 0.35 * bright) * bgAtten, 0, 255)
-        : clamp((140 - Math.pow(ink, 0.9) * 130) / Math.max(0.65, bright * 0.85 + 0.15), 0, 255);
+        ? clamp((34 + Math.pow(ink, 0.85) * 221) * (0.68 + 0.32 * bright) * bgAtten, 0, 255)
+        : clamp((155 - Math.pow(ink, 0.72) * 145) / Math.max(0.7, bright * 0.8 + 0.2), 0, 255);
       r = clamp((r / m) * value, 0, 255) | 0;
       g = clamp((g / m) * value, 0, 255) | 0;
       b = clamp((b / m) * value, 0, 255) | 0;
@@ -856,8 +860,8 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = clamp(0.42 * controls.glowIntensity, 0, 1);
-    ctx.filter = "blur(5px)";
+    ctx.globalAlpha = clamp(0.28 * controls.glowIntensity, 0, 1);
+    ctx.filter = "blur(3.5px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
   }
