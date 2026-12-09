@@ -6,18 +6,18 @@
   "use strict";
 
   const PALETTES = {
-    classic: "  .,:;+*?%#8@",
+    classic: "  .,':;!+*?%#8@",
     blocks: "  \u2591\u2592\u2593\u2588",
     katakana: "  .\uff65\uff70\uff72\uff73\uff76\uff77\uff78\uff79\uff7a\uff7b\uff7c\uff7d",
     binary: "   .01",
     minimal: "  .\u00b7:oO@",
   };
 
-  const BG_RAMP = " .,:;~-";
+  const BG_RAMP = " .,:;+";
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
-  const FONT = "'Courier New', ui-monospace, Menlo, monospace";
+  const FONT = "'Consolas', 'JetBrains Mono', 'SF Mono', Menlo, 'Courier New', monospace";
   const CHAR_ASPECT = 0.6;
-  const CHAR_SIZE = 5.0;
+  const CHAR_SIZE = 5.4;
   const REVEAL_SECONDS = 3.2;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -329,12 +329,29 @@
     offsetY = stage.y + safeTop + (availH - rows * cellH) / 2;
     mouseRadius = clamp(Math.min(stage.w, stage.h) * 0.18, 85, 220);
 
+    let src = image, sw = image.width, sh = image.height;
+    while (sw * 0.5 > cols * 1.4 && sh * 0.5 > rows * 1.4) {
+      const nw = Math.max(cols, Math.round(sw * 0.5));
+      const nh = Math.max(rows, Math.round(sh * 0.5));
+      const tmp = document.createElement("canvas");
+      tmp.width = nw;
+      tmp.height = nh;
+      const tctx = tmp.getContext("2d");
+      tctx.imageSmoothingEnabled = true;
+      tctx.imageSmoothingQuality = "high";
+      tctx.drawImage(src, 0, 0, nw, nh);
+      src = tmp;
+      sw = nw;
+      sh = nh;
+    }
+
     const off = document.createElement("canvas");
     off.width = cols;
     off.height = rows;
     const octx = off.getContext("2d", { willReadFrequently: true });
+    octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = "high";
-    octx.drawImage(image, 0, 0, cols, rows);
+    octx.drawImage(src, 0, 0, cols, rows);
     const px = octx.getImageData(0, 0, cols, rows).data;
 
     const lumAt = (c, r) => {
@@ -342,14 +359,22 @@
       return (0.299 * px[j] + 0.587 * px[j + 1] + 0.114 * px[j + 2]) / 255;
     };
     const localMean = (c, r) => {
-      let sum = 0, n = 0;
-      for (let y = r - 2; y <= r + 2; y++) {
-        for (let x = c - 4; x <= c + 4; x++) {
-          sum += lumAt(x, y);
-          n++;
+      let sum = 0, wsum = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const w = 1 / (1 + dx * dx * 0.36 + dy * dy);
+          sum += lumAt(c + dx, r + dy) * w;
+          wsum += w;
         }
       }
-      return sum / n;
+      return sum / wsum;
+    };
+    const edgeAt = (c, r) => {
+      const gx = (lumAt(c + 1, r - 1) + 2 * lumAt(c + 1, r) + lumAt(c + 1, r + 1)) -
+        (lumAt(c - 1, r - 1) + 2 * lumAt(c - 1, r) + lumAt(c - 1, r + 1));
+      const gy = (lumAt(c - 1, r + 1) + 2 * lumAt(c, r + 1) + lumAt(c + 1, r + 1)) -
+        (lumAt(c - 1, r - 1) + 2 * lumAt(c, r - 1) + lumAt(c + 1, r - 1));
+      return Math.min(1, Math.hypot(gx, gy) * 0.5);
     };
 
     const bgMask = new Uint8Array(cols * rows);
@@ -386,10 +411,11 @@
         const R = px[i], G = px[i + 1], B = px[i + 2];
         const base = lumAt(c, r);
         const detail = base - localMean(c, r);
+        const edge = edgeAt(c, r);
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
         const inSubject = fd < 2.6 || (r / rows > 0.5 && fd < 4.2) || (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
-        const detailBoost = fd < 1.8 ? 0.72 : inSubject ? 0.42 : 0.15;
-        const lum = clamp(base + detail * detailBoost, 0, 1);
+        const detailBoost = fd < 1.8 ? 0.78 : inSubject ? 0.48 : 0.18;
+        const lum = clamp(base + detail * detailBoost - edge * (fd < 2.0 ? 0.04 : 0.015), 0, 1);
 
         const cell = { c, r, R, G, B, lum, fd, inSubject };
         const onBody = (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
@@ -425,8 +451,8 @@
     }
 
     const sorted = cells.map((k) => k.lum).sort((a, b) => a - b);
-    const lo = sorted[Math.floor(sorted.length * 0.03)] || 0;
-    const hi = sorted[Math.floor(sorted.length * 0.97)] || 1;
+    const lo = sorted[Math.floor(sorted.length * 0.01)] || 0;
+    const hi = sorted[Math.floor(sorted.length * 0.99)] || 1;
     for (const k of cells) k.lum = clamp((k.lum - lo) / (hi - lo || 1), 0, 1);
 
     const FEATHER = Math.round((controls.autoCutout ? 54 : 34) / cellH);
@@ -549,31 +575,31 @@
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
       const bgAtten = controls.subjectFocus && !cell.inSubject && cell.fd !== undefined
-        ? 1 - 0.62 * smooth(2.0, 3.8, cell.fd)
+        ? 1 - 0.56 * smooth(2.0, 3.8, cell.fd)
         : 1;
       const baseBright = clamp(lum * bright, 0, 1);
       const mappedLum = theme === "dark"
         ? baseBright * bgAtten
-        : baseBright + (1 - baseBright) * (1 - bgAtten) * 0.72;
-      const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.03) / 0.94, 0, 1);
-      const ink = (0.14 + 0.86 * Math.pow(n, 0.84)) * (0.45 + 0.55 * cell.fade);
+        : baseBright + (1 - baseBright) * (1 - bgAtten) * 0.68;
+      const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.02) / 0.96, 0, 1);
+      const ink = 0.12 + 0.88 * Math.pow(n, theme === "dark" ? 0.78 : 0.72);
       cell.ink = ink;
-      cell.renderAlpha = cell.fade * (0.32 + 0.68 * bgAtten);
+      cell.renderAlpha = cell.fade * (0.36 + 0.64 * bgAtten);
       cell.ch = cell.wisp || ramp[clamp(Math.round(ink * (ramp.length - 1)), 0, ramp.length - 1)];
 
       const grey = (R + G + B) / 3;
-      const sat = theme === "dark" ? 1.32 : 1.48;
+      const sat = theme === "dark" ? 1.24 : 1.32;
       let r = grey + (R - grey) * sat;
       let g = grey + (G - grey) * sat;
       let b = grey + (B - grey) * sat;
       if (mode === "amber") { r = 255; g = 188; b = 95; }
       else if (mode === "phosphor") { r = 90; g = 255; b = 155; }
-      else if (mode === "mono") { r = g = b = theme === "dark" ? 245 : 22; }
+      else if (mode === "mono") { r = g = b = theme === "dark" ? 245 : 20; }
 
       const m = Math.max(r, g, b, 1);
       const value = theme === "dark"
-        ? clamp((34 + Math.pow(ink, 0.85) * 221) * (0.68 + 0.32 * bright) * bgAtten, 0, 255)
-        : clamp((155 - Math.pow(ink, 0.72) * 145) / Math.max(0.7, bright * 0.8 + 0.2), 0, 255);
+        ? clamp((46 + Math.pow(ink, 0.8) * 209) * (0.68 + 0.32 * bright) * bgAtten, 0, 255)
+        : clamp((168 - Math.pow(ink, 0.66) * 156) / Math.max(0.7, bright * 0.8 + 0.2), 0, 255);
       r = clamp((r / m) * value, 0, 255) | 0;
       g = clamp((g / m) * value, 0, 255) | 0;
       b = clamp((b / m) * value, 0, 255) | 0;
@@ -712,8 +738,11 @@
       }
     }
 
-    ctx.font = `bold ${cellH * 1.08}px ${FONT}`;
-    ctx.textBaseline = "top";
+    ctx.font = `600 ${cellH * 1.04}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const halfW = cellW * 0.5;
+    const halfH = cellH * 0.5;
     let lastStyle = "";
     const glowing = [];
 
@@ -781,16 +810,16 @@
         }
       }
 
-      if (p >= 1 && hash(cell.c, cell.r, Math.floor(t * 4)) > 0.996) glow = Math.max(glow, 0.55);
-
       if (ch === " ") continue;
       if (color + alpha !== lastStyle) {
         ctx.fillStyle = color;
         ctx.globalAlpha = alpha;
         lastStyle = color + alpha;
       }
-      ctx.fillText(ch, x, y);
-      if (glow > 0.03) glowing.push(ch, x, y, glow * cell.fade);
+      const cx = x + halfW;
+      const cy = y + halfH;
+      ctx.fillText(ch, cx, cy);
+      if (glow > 0.03) glowing.push(ch, cx, cy, glow * cell.fade);
     }
 
     if (controls.glowIntensity > 0.01) {
@@ -829,9 +858,10 @@
 
   function drawBackdrop(t, motion, dark) {
     const S = stage;
-    ctx.font = `${bg.h * 0.95}px ${FONT}`;
-    ctx.textBaseline = "top";
-    ctx.fillStyle = dark ? "rgb(200,200,200)" : "rgb(90,90,90)";
+    ctx.font = `${bg.h * 0.88}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = dark ? "rgb(190,190,190)" : "rgb(110,110,110)";
     const bgMotion = controls.bgAnimation ? motion : 0;
     const tm = t * bgMotion;
     const fade = smooth(0, 1.5, t);
@@ -846,9 +876,9 @@
         const u = c / bg.cols, w = r / bg.rows;
         const beam = Math.exp(-Math.pow((u - 0.15 - w * 0.55) * 4.2, 2)) * (1 - w * 0.5);
         const level = v * (0.35 + beam * 0.9);
-        if (level < 0.26) continue;
-        ctx.globalAlpha = fade * clamp((level - 0.26) * (dark ? 0.9 : 0.55), 0, 0.42);
-        ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + c * bg.w, S.y + r * bg.h);
+        if (level < 0.28) continue;
+        ctx.globalAlpha = fade * clamp((level - 0.28) * (dark ? 0.58 : 0.34), 0, 0.26);
+        ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + (c + 0.5) * bg.w, S.y + (r + 0.5) * bg.h);
       }
     }
     ctx.globalAlpha = 1;
@@ -873,8 +903,8 @@
     bctx.drawImage(canvas, 0, 0, bloom.width, bloom.height);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = clamp(0.28 * controls.glowIntensity, 0, 1);
-    ctx.filter = "blur(3.5px)";
+    ctx.globalAlpha = clamp(0.16 * controls.glowIntensity, 0, 1);
+    ctx.filter = "blur(2.5px)";
     ctx.drawImage(bloom, 0, 0, W, H);
     ctx.restore();
   }
@@ -889,7 +919,7 @@
 
     if (grain) {
       ctx.save();
-      ctx.globalAlpha = dark ? 0.045 : 0.055;
+      ctx.globalAlpha = dark ? 0.018 : 0.015;
       ctx.globalCompositeOperation = "overlay";
       ctx.translate(Math.random() * 160, Math.random() * 160);
       ctx.fillStyle = grain;
