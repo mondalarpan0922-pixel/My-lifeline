@@ -1211,6 +1211,117 @@
   document.getElementById("btn-theme")?.addEventListener("click", toggleTheme);
   document.getElementById("btn-export")?.addEventListener("click", exportPNG);
 
+  // ---------- Background Music (0:35 -> 2:36 loop) ----------
+  const MUSIC_START = 35; // 0:35
+  const MUSIC_END = 156;  // 2:36
+  const bgMusic = document.getElementById("bg-music");
+  const btnMute = document.getElementById("btn-mute");
+  const navMute = document.getElementById("nav-mute");
+  const muteLabel = document.getElementById("mute-label");
+  const navMuteLabel = document.getElementById("nav-mute-label");
+  let musicMuted = false;
+  let musicUnlockBound = false;
+
+  const updateMusicUI = () => {
+    const label = musicMuted ? "Unmute" : "Mute";
+    const title = musicMuted ? "Unmute background music (M)" : "Mute background music (M)";
+    if (muteLabel) muteLabel.textContent = label;
+    if (navMuteLabel) navMuteLabel.textContent = label;
+    if (btnMute) {
+      btnMute.setAttribute("aria-pressed", String(musicMuted));
+      btnMute.setAttribute("title", title);
+      btnMute.setAttribute("aria-label", title);
+    }
+    if (navMute) {
+      navMute.setAttribute("aria-pressed", String(musicMuted));
+      navMute.setAttribute("title", title);
+      navMute.setAttribute("aria-label", title);
+    }
+  };
+
+  const enforceMusicLoop = () => {
+    if (!bgMusic || bgMusic.readyState < 1) return;
+    const t = bgMusic.currentTime;
+    if (t >= MUSIC_END || t < MUSIC_START - 0.5) {
+      bgMusic.currentTime = MUSIC_START;
+    }
+    if (bgMusic.currentTime >= MUSIC_START - 0.5 && !musicMuted) {
+      bgMusic.volume = 1;
+    }
+  };
+
+  const bindMusicUnlock = () => {
+    if (musicUnlockBound) return;
+    musicUnlockBound = true;
+    const unlock = (e) => {
+      if (!bgMusic || !bgMusic.paused || musicMuted) return;
+      if (e.target && e.target.closest && e.target.closest("#btn-mute, #nav-mute")) return;
+      if (e.type === "keydown" && e.key && e.key.toLowerCase() === "m") return;
+      startBackgroundMusic();
+    };
+    window.addEventListener("pointerdown", unlock, { capture: true });
+    window.addEventListener("keydown", unlock, { capture: true });
+  };
+
+  function startBackgroundMusic() {
+    if (!bgMusic || musicMuted) return;
+    bgMusic.muted = false;
+    if (bgMusic.readyState >= 1) {
+      enforceMusicLoop();
+      bgMusic.volume = 1;
+    } else {
+      bgMusic.volume = 0;
+    }
+    const playPromise = bgMusic.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(() => {
+        enforceMusicLoop();
+      }).catch(() => {
+        bindMusicUnlock();
+      });
+    }
+  }
+
+  function toggleMute() {
+    musicMuted = !musicMuted;
+    if (bgMusic) {
+      bgMusic.muted = musicMuted;
+      if (musicMuted) {
+        bgMusic.pause();
+      } else {
+        if (bgMusic.readyState >= 1) enforceMusicLoop();
+        bgMusic.volume = 1;
+        bgMusic.play().catch(() => {});
+      }
+    }
+    updateMusicUI();
+  }
+
+  if (bgMusic) {
+    bgMusic.volume = 0;
+    bgMusic.addEventListener("loadedmetadata", () => {
+      bgMusic.currentTime = MUSIC_START;
+      bgMusic.volume = 1;
+      if (!musicMuted && bgMusic.paused) startBackgroundMusic();
+    });
+    bgMusic.addEventListener("seeked", () => {
+      if (bgMusic.currentTime >= MUSIC_START - 0.5 && !musicMuted) {
+        bgMusic.volume = 1;
+      }
+    });
+    bgMusic.addEventListener("timeupdate", enforceMusicLoop);
+    bgMusic.addEventListener("ended", () => {
+      bgMusic.currentTime = MUSIC_START;
+      if (!musicMuted) bgMusic.play().catch(() => {});
+    });
+    setInterval(() => {
+      if (!musicMuted && !bgMusic.paused) enforceMusicLoop();
+    }, 120);
+  }
+  btnMute?.addEventListener("click", toggleMute);
+  navMute?.addEventListener("click", toggleMute);
+  updateMusicUI();
+
   toast?.addEventListener("click", (e) => {
     if (e.target.closest("[data-cancel-calib]")) cancelCalib();
   });
@@ -1241,6 +1352,7 @@
     if (k === "r") replayReveal();
     if (k === "d") toggleDebug();
     if (k === "c") startCalib();
+    if (k === "m") toggleMute();
     if (k === "escape") {
       if (calib) cancelCalib();
       else closePanels();
@@ -1276,6 +1388,7 @@
     loader.setAttribute("aria-hidden", "true");
   };
   setTimeout(dismissLoader, reduceMotion ? 20 : 380);
+  startBackgroundMusic();
 
   requestAnimationFrame(frame);
 })();
