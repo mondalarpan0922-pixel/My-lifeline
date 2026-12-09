@@ -6,7 +6,7 @@
   "use strict";
 
   const PALETTES = {
-    classic: "  .,':;!+*?%#8@",
+    classic: "  .,':;!+*ox%#8@",
     blocks: "  \u2591\u2592\u2593\u2588",
     katakana: "  .\uff65\uff70\uff72\uff73\uff76\uff77\uff78\uff79\uff7a\uff7b\uff7c\uff7d",
     binary: "   .01",
@@ -17,7 +17,7 @@
   const SCRAMBLE = "!<>-_\\/[]{}=+*^?#%@$&01";
   const FONT = "'Consolas', 'JetBrains Mono', 'SF Mono', Menlo, 'Courier New', monospace";
   const CHAR_ASPECT = 0.6;
-  const CHAR_SIZE = 5.4;
+  const CHAR_SIZE = 4.8;
   const REVEAL_SECONDS = 3.2;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -369,13 +369,6 @@
       }
       return sum / wsum;
     };
-    const edgeAt = (c, r) => {
-      const gx = (lumAt(c + 1, r - 1) + 2 * lumAt(c + 1, r) + lumAt(c + 1, r + 1)) -
-        (lumAt(c - 1, r - 1) + 2 * lumAt(c - 1, r) + lumAt(c - 1, r + 1));
-      const gy = (lumAt(c - 1, r + 1) + 2 * lumAt(c, r + 1) + lumAt(c + 1, r + 1)) -
-        (lumAt(c - 1, r - 1) + 2 * lumAt(c, r - 1) + lumAt(c + 1, r - 1));
-      return Math.min(1, Math.hypot(gx, gy) * 0.5);
-    };
 
     const bgMask = new Uint8Array(cols * rows);
     if (controls.autoCutout) {
@@ -399,6 +392,8 @@
 
     const face = settings.face || { x: 0.5, y: 0.38, w: 0.16, h: 0.2 };
     const fcx = face.x * cols, fcy = face.y * rows;
+    const scx = face.x * cols, scy = (face.y + 0.10) * rows;
+    const srx = cols * 0.43, sry = rows * 0.48;
     cells = [];
     grid = Array.from({ length: rows }, () => new Array(cols).fill(null));
 
@@ -411,14 +406,17 @@
         const R = px[i], G = px[i + 1], B = px[i + 2];
         const base = lumAt(c, r);
         const detail = base - localMean(c, r);
-        const edge = edgeAt(c, r);
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
-        const inSubject = fd < 2.6 || (r / rows > 0.5 && fd < 4.2) || (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
-        const detailBoost = fd < 1.8 ? 0.78 : inSubject ? 0.48 : 0.18;
-        const lum = clamp(base + detail * detailBoost - edge * (fd < 2.0 ? 0.04 : 0.015), 0, 1);
-
-        const cell = { c, r, R, G, B, lum, fd, inSubject };
+        const pd = Math.hypot((c - scx) / srx, (r - scy) / sry);
+        const focus = 1 - 0.68 * smooth(0.58, 1.15, pd);
+        const faceCore = 1 - smooth(0.65, 1.65, fd);
         const onBody = (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
+        const inSubject = fd < 2.6 || onBody;
+        const detailBoost = 0.28 + 0.56 * (1 - smooth(0.8, 2.2, fd));
+        const lum = clamp(base + detail * detailBoost, 0, 1);
+        const sat = (Math.max(R, G, B) - Math.min(R, G, B)) / 255;
+
+        const cell = { c, r, R, G, B, lum, fd, focus, faceCore, base, sat, inSubject };
         const hairZone = fd > 1.0 && fd < 2.9 && base < 0.22 && !onBody;
         cell.hair = hairZone ? clamp((fd - 1) * 1.2, 0, 1) * smooth(fcy - face.h * rows * 1.1, rows * 0.75, r) : 0;
         cell.body = r / rows;
@@ -574,21 +572,23 @@
 
     for (const cell of cells) {
       const { lum, R, G, B } = cell;
-      const bgAtten = controls.subjectFocus && !cell.inSubject && cell.fd !== undefined
-        ? 1 - 0.56 * smooth(2.0, 3.8, cell.fd)
-        : 1;
+      const bgAtten = controls.subjectFocus && cell.focus !== undefined ? cell.focus : 1;
+      const faceLift = cell.faceCore || 0;
       const baseBright = clamp(lum * bright, 0, 1);
+      const railTame = theme === "dark" && controls.subjectFocus
+        ? (1 - faceLift) * (1 - smooth(0.45, 0.56, cell.body || 0)) * smooth(0.66, 0.90, cell.base ?? lum) * (1 - smooth(0.06, 0.18, cell.sat ?? 1))
+        : 0;
       const mappedLum = theme === "dark"
-        ? baseBright * bgAtten
-        : baseBright + (1 - baseBright) * (1 - bgAtten) * 0.68;
+        ? clamp((Math.pow(baseBright, 1 - 0.24 * faceLift) + 0.08 * faceLift * smooth(0.12, 0.72, baseBright)) * bgAtten * (1 - 0.34 * railTame), 0, 1)
+        : clamp(baseBright + (1 - baseBright) * (1 - bgAtten) * 0.62, 0, 1);
       const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.02) / 0.96, 0, 1);
-      const ink = 0.12 + 0.88 * Math.pow(n, theme === "dark" ? 0.78 : 0.72);
+      const ink = clamp((0.12 + 0.88 * Math.pow(n, theme === "dark" ? 0.76 : 0.72)) * (theme === "paper" ? 1 + 0.12 * faceLift : 1), 0, 1);
       cell.ink = ink;
-      cell.renderAlpha = cell.fade * (0.36 + 0.64 * bgAtten);
+      cell.renderAlpha = cell.fade * (0.38 + 0.62 * bgAtten);
       cell.ch = cell.wisp || ramp[clamp(Math.round(ink * (ramp.length - 1)), 0, ramp.length - 1)];
 
       const grey = (R + G + B) / 3;
-      const sat = theme === "dark" ? 1.24 : 1.32;
+      const sat = theme === "dark" ? 1.26 : 1.32;
       let r = grey + (R - grey) * sat;
       let g = grey + (G - grey) * sat;
       let b = grey + (B - grey) * sat;
@@ -598,7 +598,7 @@
 
       const m = Math.max(r, g, b, 1);
       const value = theme === "dark"
-        ? clamp((46 + Math.pow(ink, 0.8) * 209) * (0.68 + 0.32 * bright) * bgAtten, 0, 255)
+        ? clamp((48 + Math.pow(ink, 0.78) * 207) * (0.70 + 0.30 * bright) * bgAtten, 0, 255)
         : clamp((168 - Math.pow(ink, 0.66) * 156) / Math.max(0.7, bright * 0.8 + 0.2), 0, 255);
       r = clamp((r / m) * value, 0, 255) | 0;
       g = clamp((g / m) * value, 0, 255) | 0;
@@ -911,9 +911,9 @@
 
   function drawLens(t, dark) {
     const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
-    const vig = ctx.createRadialGradient(cx, cy, S.h * 0.44, cx, cy, S.w * 0.68);
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(S.w, S.h) * 0.42, cx, cy, Math.max(S.w, S.h) * 0.72);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, dark ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.24)");
+    vig.addColorStop(1, dark ? "rgba(0,0,0,0.42)" : "rgba(0,0,0,0.14)");
     ctx.fillStyle = vig;
     ctx.fillRect(S.x, S.y, S.w, S.h);
 

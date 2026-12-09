@@ -11,10 +11,10 @@ window.PORTRAIT_SETTINGS = {
   // Protects kurti/torso & right arm from blowing like hair while keeping breathing motion.
   body: [
     [
-      [0.42, 0.52],
+      [0.16, 0.48],
       [0.86, 0.48],
       [0.88, 1.0],
-      [0.36, 1.0]
+      [0.16, 1.0]
     ]
   ],
   hand: [],
