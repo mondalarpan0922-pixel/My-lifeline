@@ -7,7 +7,7 @@
   <meta name="description" content="Interactive kinetic ASCII portrait studio built with HTML5 Canvas. Transforms photographs into living, breathing typographic art locally in your browser." />
   <meta name="theme-color" content="#050505" />
   <meta name="color-scheme" content="dark light" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <!-- Loading Splash -->
@@ -27,10 +27,14 @@
   <header id="topbar" class="topbar" data-ui-chrome>
     <div class="topbar-left">
       <button type="button" id="brand-btn" class="brand-btn" title="Return to welcome screen">
-        <span class="brand-mark" aria-hidden="true">◈</span>
-        <span class="brand-name">ENMI — ASCII</span>
+        <pre class="ascii-heart" aria-hidden="true"> .**. .**. 
+***********
+ '*******' 
+   '***'   
+     *     </pre>
+        <span class="brand-name">MY LIFELINE</span>
       </button>
-      <span id="status-pill" class="status-pill">RAILWAY</span>
+      <span id="status-pill" class="status-pill" hidden></span>
     </div>
     <nav class="topbar-nav" aria-label="Primary navigation">
       <button type="button" id="nav-mute" class="nav-btn nav-icon-btn" aria-pressed="false" title="Mute background music (M)" aria-label="Mute background music (M)">
@@ -310,9 +314,9 @@
 
   <audio id="bg-music" src="assets/bg-music.mp3" preload="auto" playsinline></audio>
 
-  <script src="portrait-config.js?v=14"></script>
-  <script src="railway-portrait.js?v=14" onerror="this.remove()"></script>
+  <script src="portrait-config.js?v=15"></script>
+  <script src="railway-portrait.js?v=15" onerror="this.remove()"></script>
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="engine.js?v=14"></script>
+  <script src="engine.js?v=15"></script>
 </body>
 </html>

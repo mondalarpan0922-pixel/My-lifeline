@@ -234,6 +234,19 @@ button, input, label, select {
   opacity: 0.85;
 }
 
+.ascii-heart {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  line-height: 0.96;
+  letter-spacing: 0;
+  color: #e85d75;
+  text-shadow: 0 0 8px rgba(232, 93, 117, 0.35);
+  white-space: pre;
+  user-select: none;
+  flex-shrink: 0;
+}
+
 .status-pill {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -835,6 +848,10 @@ input[type="range"] {
   .brand-btn {
     font-size: 11px;
     letter-spacing: 0.1em;
+    gap: 6px;
+  }
+  .ascii-heart {
+    font-size: 4.5px;
   }
   .nav-btn {
     padding: 0 8px;

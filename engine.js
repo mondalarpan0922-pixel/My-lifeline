@@ -32,7 +32,7 @@
   let eyes = [];
   let cols = 0, rows = 0, cellW = 0, cellH = 0, offsetX = 0, offsetY = 0;
   let stage = { x: 0, y: 0, w: 0, h: 0 };
-  let bg = { cols: 0, rows: 0, w: 0, h: 0, skip: null };
+  let bg = { cols: 0, rows: 0, w: 0, h: 0, mask: null };
   let mouseRadius = 180;
   let grain = null;
   let startTime = performance.now();
@@ -408,7 +408,7 @@
         const detail = base - localMean(c, r);
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
         const pd = Math.hypot((c - scx) / srx, (r - scy) / sry);
-        const focus = 1 - 0.72 * smooth(0.52, 1.04, pd);
+        const focus = 1 - smooth(0.52, 1.08, pd);
         const faceCore = 1 - smooth(0.65, 1.65, fd);
         const onBody = (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
         const inSubject = fd < 2.6 || onBody;
@@ -439,12 +439,17 @@
     bg.w = bg.h * CHAR_ASPECT;
     bg.cols = Math.ceil(stage.w / bg.w);
     bg.rows = Math.ceil(stage.h / bg.h);
-    bg.skip = new Uint8Array(bg.cols * bg.rows);
+    bg.mask = new Float32Array(bg.cols * bg.rows);
+    const bscx = offsetX + scx * cellW;
+    const bscy = offsetY + scy * cellH;
+    const bsrx = srx * cellW;
+    const bsry = sry * cellH;
     for (let r = 0; r < bg.rows; r++) {
       for (let c = 0; c < bg.cols; c++) {
-        const gc = Math.floor((stage.x + (c + 0.5) * bg.w - offsetX) / cellW);
-        const gr = Math.floor((stage.y + (r + 0.5) * bg.h - offsetY) / cellH);
-        if (grid[gr] && grid[gr][gc]) bg.skip[r * bg.cols + c] = 1;
+        const px = stage.x + (c + 0.5) * bg.w;
+        const py = stage.y + (r + 0.5) * bg.h;
+        const bpd = Math.hypot((px - bscx) / bsrx, (py - bscy) / bsry);
+        bg.mask[r * bg.cols + c] = smooth(0.68, 1.38, bpd);
       }
     }
 
@@ -453,7 +458,7 @@
     const hi = sorted[Math.floor(sorted.length * 0.99)] || 1;
     for (const k of cells) k.lum = clamp((k.lum - lo) / (hi - lo || 1), 0, 1);
 
-    const FEATHER = Math.round((controls.autoCutout ? 54 : 34) / cellH);
+    const FEATHER = Math.round((controls.autoCutout ? 58 : 54) / cellH);
     const dist = new Float32Array(cols * rows).fill(FEATHER);
     const queue = [];
     for (let r = 0; r < rows; r++) {
@@ -584,7 +589,7 @@
       const n = clamp(((theme === "dark" ? mappedLum : 1 - mappedLum) - 0.02) / 0.96, 0, 1);
       const ink = clamp((0.12 + 0.88 * Math.pow(n, theme === "dark" ? 0.76 : 0.72)) * (theme === "paper" ? 1 + 0.12 * faceLift : 1), 0, 1);
       cell.ink = ink;
-      cell.renderAlpha = cell.fade * (0.38 + 0.62 * bgAtten);
+      cell.renderAlpha = cell.fade * bgAtten;
       cell.ch = cell.wisp || ramp[clamp(Math.round(ink * (ramp.length - 1)), 0, ramp.length - 1)];
 
       const grey = (R + G + B) / 3;
@@ -857,27 +862,27 @@
   }
 
   function drawBackdrop(t, motion, dark) {
+    if (!bg.mask) return;
     const S = stage;
-    ctx.font = `${bg.h * 0.88}px ${FONT}`;
+    ctx.font = `${bg.h * 0.86}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = dark ? "rgb(190,190,190)" : "rgb(110,110,110)";
+    ctx.fillStyle = dark ? "rgb(175,175,175)" : "rgb(115,115,115)";
     const bgMotion = controls.bgAnimation ? motion : 0;
     const tm = t * bgMotion;
     const fade = smooth(0, 1.5, t);
 
     for (let r = 0; r < bg.rows; r++) {
       for (let c = 0; c < bg.cols; c++) {
-        if (bg.skip[r * bg.cols + c]) continue;
+        const mask = bg.mask[r * bg.cols + c];
+        if (mask < 0.02) continue;
         const n = Math.sin(c * 0.09 + tm * 0.35) +
           Math.sin(r * 0.15 - tm * 0.25 + c * 0.03) +
           Math.sin((c + r) * 0.05 + tm * 0.2);
         const v = (n + 3) / 6;
-        const u = c / bg.cols, w = r / bg.rows;
-        const beam = Math.exp(-Math.pow((u - 0.15 - w * 0.55) * 4.2, 2)) * (1 - w * 0.5);
-        const level = v * (0.35 + beam * 0.9);
-        if (level < 0.28) continue;
-        ctx.globalAlpha = fade * clamp((level - 0.28) * (dark ? 0.58 : 0.34), 0, 0.26);
+        const level = v * 0.45;
+        if (level < 0.16) continue;
+        ctx.globalAlpha = fade * mask * clamp((level - 0.16) * (dark ? 0.30 : 0.20), 0, 0.09);
         ctx.fillText(BG_RAMP[clamp(Math.floor(level * BG_RAMP.length), 1, BG_RAMP.length - 1)], S.x + (c + 0.5) * bg.w, S.y + (r + 0.5) * bg.h);
       }
     }
@@ -988,12 +993,15 @@
     if (calib && !calib.done) {
       statusPill.textContent = "CALIBRATING";
       statusPill.classList.add("is-alert");
+      statusPill.hidden = false;
     } else if (debug) {
       statusPill.textContent = "DEBUG";
       statusPill.classList.add("is-alert");
+      statusPill.hidden = false;
     } else {
-      statusPill.textContent = sourceKind === "sample" ? "STUDIO" : sourceKind === "railway" ? "RAILWAY" : "CUSTOM";
+      statusPill.textContent = "";
       statusPill.classList.remove("is-alert");
+      statusPill.hidden = true;
     }
   }
 
