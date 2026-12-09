@@ -392,8 +392,8 @@
 
     const face = settings.face || { x: 0.5, y: 0.38, w: 0.16, h: 0.2 };
     const fcx = face.x * cols, fcy = face.y * rows;
-    const scx = face.x * cols, scy = (face.y + 0.10) * rows;
-    const srx = cols * 0.43, sry = rows * 0.48;
+    const scx = face.x * cols, scy = (face.y + 0.08) * rows;
+    const srx = cols * 0.37, sry = rows * 0.42;
     cells = [];
     grid = Array.from({ length: rows }, () => new Array(cols).fill(null));
 
@@ -408,7 +408,7 @@
         const detail = base - localMean(c, r);
         const fd = Math.hypot((c - fcx) / (face.w * cols), (r - fcy) / (face.h * rows));
         const pd = Math.hypot((c - scx) / srx, (r - scy) / sry);
-        const focus = 1 - 0.68 * smooth(0.58, 1.15, pd);
+        const focus = 1 - 0.72 * smooth(0.52, 1.04, pd);
         const faceCore = 1 - smooth(0.65, 1.65, fd);
         const onBody = (settings.body || []).some((poly) => pointInPoly(c / cols, r / rows, poly));
         const inSubject = fd < 2.6 || onBody;
@@ -911,7 +911,7 @@
 
   function drawLens(t, dark) {
     const S = stage, cx = S.x + S.w / 2, cy = S.y + S.h / 2;
-    const vig = ctx.createRadialGradient(cx, cy, Math.min(S.w, S.h) * 0.42, cx, cy, Math.max(S.w, S.h) * 0.72);
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(S.w, S.h) * 0.36, cx, cy, Math.max(S.w, S.h) * 0.66);
     vig.addColorStop(0, "rgba(0,0,0,0)");
     vig.addColorStop(1, dark ? "rgba(0,0,0,0.42)" : "rgba(0,0,0,0.14)");
     ctx.fillStyle = vig;
