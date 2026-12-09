@@ -294,10 +294,12 @@
 
   // ---------- Build ASCII Grid ----------
   function build() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = window.innerWidth, H = window.innerHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const vv = window.visualViewport;
+    const W = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+    const H = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
     canvas.style.width = W + "px";
     canvas.style.height = H + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -305,16 +307,27 @@
     if (!image) return;
 
     const imgAspect = image.width / image.height;
-    const portraitH = Math.min(stage.h * 0.96, (stage.w * 0.96) / imgAspect);
-    const effectiveCharSize = CHAR_SIZE / controls.density;
-    const maxRows = Math.round(230 * Math.max(1, controls.density));
+    const compact = W <= 640 || H <= 560;
+    const safeTop = compact ? Math.min(50, H * 0.1) : Math.min(56, H * 0.065);
+    const safeBottom = compact ? Math.min(68, H * 0.14) : Math.min(78, H * 0.09);
+    const safeSide = W <= 480 ? 8 : Math.min(24, W * 0.025);
+    const availW = Math.max(180, stage.w - safeSide * 2);
+    const availH = Math.max(180, stage.h - safeTop - safeBottom);
+    const portraitH = Math.min(availH * 0.98, availW / imgAspect);
+    const baseCharSize = portraitH < 480
+      ? clamp(portraitH / 108, 2.8, CHAR_SIZE)
+      : portraitH > 960
+        ? clamp(portraitH / 205, CHAR_SIZE, 6.2)
+        : CHAR_SIZE;
+    const effectiveCharSize = baseCharSize / controls.density;
+    const maxRows = Math.round(260 * Math.max(1, controls.density));
     rows = clamp(Math.round(portraitH / effectiveCharSize), 52, maxRows);
     cols = Math.round((rows * imgAspect) / CHAR_ASPECT);
     cellH = portraitH / rows;
     cellW = cellH * CHAR_ASPECT;
     offsetX = stage.x + (stage.w - cols * cellW) / 2;
-    offsetY = stage.y + (stage.h - rows * cellH) / 2;
-    mouseRadius = Math.max(100, stage.h * 0.16);
+    offsetY = stage.y + safeTop + (availH - rows * cellH) / 2;
+    mouseRadius = clamp(Math.min(stage.w, stage.h) * 0.18, 85, 220);
 
     const off = document.createElement("canvas");
     off.width = cols;
@@ -615,7 +628,7 @@
   // ---------- Frame Loop ----------
   function frame(now) {
     requestAnimationFrame(frame);
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = stage.w || window.innerWidth, H = stage.h || window.innerHeight;
     const t = (now - startTime) / 1000;
     const motion = calib && !calib.done ? 0 : reduceMotion ? 0.2 : 1;
     const dark = theme === "dark";
@@ -1054,10 +1067,11 @@
   }
 
   function exportPNG() {
-    const dpr = canvas.width / window.innerWidth;
+    const baseW = stage.w || window.innerWidth;
+    const dpr = canvas.width / baseW;
     const out = document.createElement("canvas");
-    out.width = Math.round(stage.w * dpr);
-    out.height = Math.round(stage.h * dpr);
+    out.width = Math.round(baseW * dpr);
+    out.height = Math.round((stage.h || window.innerHeight) * dpr);
     out.getContext("2d").drawImage(canvas, stage.x * dpr, stage.y * dpr, out.width, out.height, 0, 0, out.width, out.height);
     const a = document.createElement("a");
     a.download = "enmi-ascii-portrait.png";
@@ -1217,16 +1231,11 @@
   const bgMusic = document.getElementById("bg-music");
   const btnMute = document.getElementById("btn-mute");
   const navMute = document.getElementById("nav-mute");
-  const muteLabel = document.getElementById("mute-label");
-  const navMuteLabel = document.getElementById("nav-mute-label");
   let musicMuted = false;
   let musicUnlockBound = false;
 
   const updateMusicUI = () => {
-    const label = musicMuted ? "Unmute" : "Mute";
     const title = musicMuted ? "Unmute background music (M)" : "Mute background music (M)";
-    if (muteLabel) muteLabel.textContent = label;
-    if (navMuteLabel) navMuteLabel.textContent = label;
     if (btnMute) {
       btnMute.setAttribute("aria-pressed", String(musicMuted));
       btnMute.setAttribute("title", title);
@@ -1360,10 +1369,13 @@
   });
 
   let resizeTimer;
-  window.addEventListener("resize", () => {
+  const scheduleBuild = () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(build, 150);
-  });
+    resizeTimer = setTimeout(build, 140);
+  };
+  window.addEventListener("resize", scheduleBuild);
+  window.addEventListener("orientationchange", scheduleBuild);
+  window.visualViewport?.addEventListener("resize", scheduleBuild);
 
   // ---------- Boot ----------
   syncControlInputs();
