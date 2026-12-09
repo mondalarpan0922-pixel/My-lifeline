@@ -897,7 +897,6 @@
   const workspaceDock = document.getElementById("workspace-dock");
   const controlsPanel = document.getElementById("controls-panel");
   const aboutPanel = document.getElementById("about-panel");
-  const dropzone = document.getElementById("dropzone");
   const toast = document.getElementById("toast");
   const statusPill = document.getElementById("status-pill");
   const themeLabel = document.getElementById("theme-label");
@@ -907,7 +906,6 @@
   const navControls = document.getElementById("nav-controls");
   const btnControls = document.getElementById("btn-controls");
   const navAbout = document.getElementById("nav-about");
-  const picker = document.getElementById("picker");
 
   let toastTimer = null;
   const showToast = (html, durationMs = 0) => {
@@ -999,59 +997,6 @@
     });
     if (enterWorkspace) setMode("workspace");
   }
-
-  function loadFile(file) {
-    if (!file || !file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const base = window.PORTRAIT_SETTINGS || {};
-      load(
-        reader.result,
-        { face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.25 }, wind: base.wind },
-        { kind: "upload", label: file.name || "Uploaded Photograph" }
-      );
-      setMode("workspace");
-      showToast("Photo loaded locally. Press <b>C</b> (or click <b>Calibrate</b>) to align eyes and chin.", 7000);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  let dragDepth = 0;
-  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
-  window.addEventListener("dragenter", (e) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    dragDepth++;
-    if (dropzone) dropzone.hidden = false;
-  });
-  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
-  window.addEventListener("dragleave", (e) => {
-    if (!hasFiles(e)) return;
-    dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0 && dropzone) dropzone.hidden = true;
-  });
-  window.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dragDepth = 0;
-    if (dropzone) dropzone.hidden = true;
-    loadFile(e.dataTransfer.files[0]);
-  });
-
-  if (picker) {
-    picker.addEventListener("change", () => {
-      if (picker.files[0]) loadFile(picker.files[0]);
-      picker.value = "";
-    });
-  }
-
-  document.querySelectorAll('label[for="picker"][role="button"]').forEach((lbl) => {
-    lbl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        if (picker) picker.click();
-      }
-    });
-  });
 
   // ---------- 3-Click Calibration ----------
   let calib = null;

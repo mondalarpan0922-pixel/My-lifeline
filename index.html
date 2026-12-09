@@ -7,7 +7,7 @@
   <meta name="description" content="Interactive kinetic ASCII portrait studio built with HTML5 Canvas. Transforms photographs into living, breathing typographic art locally in your browser." />
   <meta name="theme-color" content="#050505" />
   <meta name="color-scheme" content="dark light" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <!-- Loading Splash -->
@@ -23,18 +23,6 @@
   <!-- Full-Viewport Interactive Canvas -->
   <canvas id="portrait" aria-label="Interactive animated ASCII portrait canvas"></canvas>
 
-  <!-- Drag & Drop Overlay -->
-  <div id="dropzone" class="dropzone" hidden aria-hidden="true">
-    <div class="dropzone-box">
-      <span class="dropzone-eyebrow">LOCAL CLIENT-SIDE ENGINE</span>
-      <p class="dropzone-title">Drop photograph to render ASCII portrait</p>
-      <p class="dropzone-sub">Decoded privately in your browser. Zero uploads.</p>
-    </div>
-  </div>
-
-  <!-- Hidden File Input -->
-  <input id="picker" type="file" accept="image/*" hidden />
-
   <!-- Top Navigation Header -->
   <header id="topbar" class="topbar" data-ui-chrome>
     <div class="topbar-left">
@@ -48,9 +36,6 @@
       <button type="button" id="nav-workspace" class="nav-btn">Stage</button>
       <button type="button" id="nav-controls" class="nav-btn" aria-expanded="false" aria-controls="controls-panel">Controls</button>
       <button type="button" id="nav-about" class="nav-btn" aria-expanded="false" aria-controls="about-panel">About</button>
-      <label for="picker" class="nav-btn nav-btn-upload" tabindex="0" role="button" aria-label="Upload a photograph">
-        <span>Upload<span class="hide-xs"> Photo</span></span>
-      </label>
     </nav>
   </header>
 
@@ -61,18 +46,15 @@
       <h1 id="welcome-title">ENMI — ASCII</h1>
       <p class="welcome-tagline">Where Light &amp; Character Become Motion.</p>
       <p class="welcome-desc">
-        Turn any portrait into a reactive, breathing typographic artwork powered by HTML5 Canvas—featuring real-time luminance mapping, eye tracking, blinking, wind-swept hair strands, selectable glyph palettes, and instant PNG export.
+        Living, breathing typographic artwork powered by HTML5 Canvas—featuring real-time luminance mapping, wind-swept hair strands, selectable glyph palettes, and instant PNG export.
       </p>
       <div class="welcome-actions">
         <button type="button" id="explore-btn" class="btn btn-primary">
           Enter Portrait Stage
         </button>
-        <label for="picker" class="btn btn-secondary" tabindex="0" role="button">
-          Upload Your Photo
-        </label>
       </div>
       <p class="welcome-hint">
-        Drop any image onto the stage · Move cursor to steer gaze · Click for shockwave ripples
+        Move cursor across the stage · Click for shockwave ripples
       </p>
     </section>
   </main>
@@ -83,10 +65,7 @@
 
     <div id="workspace-dock" class="workspace-dock" hidden data-ui-chrome aria-label="Portrait stage controls">
       <div class="dock-inner">
-        <label for="picker" class="dock-btn dock-btn-primary" tabindex="0" role="button" title="Choose a photograph">
-          <span>Upload</span>
-        </label>
-        <button type="button" id="btn-replay" class="dock-btn" title="Replay reveal animation (R)">
+        <button type="button" id="btn-replay" class="dock-btn dock-btn-primary" title="Replay reveal animation (R)">
           <span>Replay</span>
           <kbd>R</kbd>
         </button>
@@ -283,9 +262,9 @@
       </p>
 
       <div class="about-block">
-        <h3>Privacy &amp; Zero Dependencies</h3>
+        <h3>Client-Side Canvas</h3>
         <p>
-          Uploaded photos are decoded locally via <code>FileReader</code> and sampled in memory. Nothing leaves your computer.
+          Rendered directly in your browser using the HTML5 Canvas 2D API with zero external libraries or server requests.
         </p>
       </div>
 
@@ -303,9 +282,9 @@
     </div>
   </aside>
 
-  <script src="portrait-config.js?v=8"></script>
-  <script src="railway-portrait.js?v=8" onerror="this.remove()"></script>
+  <script src="portrait-config.js?v=9"></script>
+  <script src="railway-portrait.js?v=9" onerror="this.remove()"></script>
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="engine.js?v=8"></script>
+  <script src="engine.js?v=9"></script>
 </body>
 </html>
