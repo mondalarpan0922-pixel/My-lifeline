@@ -36,13 +36,7 @@
   let mouseRadius = 180;
   let grain = null;
   let startTime = performance.now();
-  let lastFrameTime = performance.now();
   let debug = false;
-  let antiGravity = false;
-  let allSettled = true;
-  let cursorMode = "repel"; // "repel" | "attract"
-  let audioPulseEnabled = true;
-  let pulseLevel = 0;
   let sourceKind = "railway";
   let sourceLabel = "Railway Platform Portrait";
 
@@ -422,19 +416,7 @@
         const lum = clamp(base + detail * detailBoost, 0, 1);
         const sat = (Math.max(R, G, B) - Math.min(R, G, B)) / 255;
 
-        const cell = {
-          c, r, R, G, B, lum, fd, focus, faceCore, base, sat, inSubject,
-          px: offsetX + c * cellW,
-          py: offsetY + r * cellH,
-          vx: 0,
-          vy: 0,
-          angle: 0,
-          va: (hash(c, r, 11) - 0.5) * 1.6,
-          rise: 12 + hash(c, r, 13) * 26,
-          swayF: 0.65 + hash(c, r, 17) * 0.9,
-          swayA: 10 + hash(c, r, 19) * 18,
-          settled: true,
-        };
+        const cell = { c, r, R, G, B, lum, fd, focus, faceCore, base, sat, inSubject };
         const hairZone = fd > 1.0 && fd < 2.9 && base < 0.22 && !onBody;
         cell.hair = hairZone ? clamp((fd - 1) * 1.2, 0, 1) * smooth(fcy - face.h * rows * 1.1, rows * 0.75, r) : 0;
         cell.body = r / rows;
@@ -587,7 +569,7 @@
   function applyTheme() {
     document.body.dataset.theme = theme;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#000000" : "#f2f2f2");
+    if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#050505" : "#f2f2f2");
 
     const ramp = PALETTES[controls.palette] || PALETTES.classic;
     const bright = controls.brightness;
@@ -677,23 +659,15 @@
   // ---------- Frame Loop ----------
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.04);
-    lastFrameTime = now;
     const W = stage.w || window.innerWidth, H = stage.h || window.innerHeight;
     const t = (now - startTime) / 1000;
     const motion = calib && !calib.done ? 0 : reduceMotion ? 0.2 : 1;
     const dark = theme === "dark";
     const S = stage;
 
-    ctx.fillStyle = dark ? "#000000" : "#f2f2f2";
+    ctx.fillStyle = dark ? "#050505" : "#f2f2f2";
     ctx.fillRect(0, 0, W, H);
     if (!cells.length) return;
-
-    const pulseTarget = audioPulseEnabled && isAudioPlaying() ? 1 : 0;
-    pulseLevel += (pulseTarget - pulseLevel) * 0.08;
-    const beat = pulseLevel > 0.01
-      ? Math.pow(0.5 + 0.5 * Math.sin(t * 4.35), 4) * 0.72 + Math.pow(0.5 + 0.5 * Math.sin(t * 8.7 + 0.8), 3) * 0.28
-      : 0;
 
     mouse.sx += (mouse.x - mouse.sx) * 0.14;
     mouse.sy += (mouse.y - mouse.sy) * 0.14;
@@ -707,10 +681,9 @@
     const fx = offsetX + face.x * cols * cellW;
     const fy = offsetY + (eyeY + (face.y - eyeY) * intro) * rows * cellH;
     const zoom = (1 + (1 - intro) * 0.82 * motion) *
-      (1 + motion * 0.045 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 5, t) * (0.5 - 0.5 * Math.cos(t * 0.14))) *
-      (1 + pulseLevel * beat * 0.014);
-    const driftX = antiGravity ? 0 : Math.sin(t * 0.21) * 7 * motion;
-    const driftY = antiGravity ? 0 : Math.cos(t * 0.17) * 4 * motion;
+      (1 + motion * 0.045 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 5, t) * (0.5 - 0.5 * Math.cos(t * 0.14)));
+    const driftX = Math.sin(t * 0.21) * 7 * motion;
+    const driftY = Math.cos(t * 0.17) * 4 * motion;
     const breathe = Math.sin(t * 1.25) * motion * controls.breathingIntensity;
 
     ctx.save();
@@ -777,12 +750,6 @@
     const halfH = cellH * 0.5;
     let lastStyle = "";
     const glowing = [];
-    const runPhysics = antiGravity || !allSettled;
-    let stillMoving = false;
-    const springDamp = Math.exp(-6.4 * dt);
-    const angleDamp = Math.exp(-7.5 * dt);
-    const agR = R * 1.35;
-    const agR2 = agR * agR;
 
     for (const cell of cells) {
       const p = (t - cell.delay) / 0.7;
@@ -793,21 +760,21 @@
         ch = SCRAMBLE[(Math.floor(t * 30 + cell.seed * 100)) % SCRAMBLE.length];
       }
 
-      let tx = offsetX + cell.c * cellW;
-      let ty = offsetY + cell.r * cellH;
+      let x = offsetX + cell.c * cellW;
+      let y = offsetY + cell.r * cellH;
       let glow = 0;
 
       const lower = smooth(0.45, 1, cell.body);
-      ty -= breathe * 2.8 * lower;
-      tx += (tx - chestX) * 0.005 * breathe * lower + Math.sin(t * 0.55) * 1.4 * lower * motion * controls.breathingIntensity;
+      y -= breathe * 2.8 * lower;
+      x += (x - chestX) * 0.005 * breathe * lower + Math.sin(t * 0.55) * 1.4 * lower * motion * controls.breathingIntensity;
 
       if (cell.hair) {
         const w = cell.hair * motion * cell.sAmp * controls.hairMovement;
         const sp = cell.sSpeed, ph = cell.sPhase;
         const gust = Math.pow(0.5 + 0.5 * Math.sin(t * sp + ph - cell.r * 0.09), 2);
         const flutter = Math.sin(t * sp * 3.1 + cell.r * 0.35 + ph * 2) * 0.25;
-        tx += (wind.x * controls.windIntensity * gust * 2.2 + flutter) * w * cellW;
-        ty += (wind.y * controls.windIntensity * gust * 2.2) * w * cellH * 0.6;
+        x += (wind.x * controls.windIntensity * gust * 2.2 + flutter) * w * cellW;
+        y += (wind.y * controls.windIntensity * gust * 2.2) * w * cellH * 0.6;
       }
 
       if (cell.eye && p >= 1 && controls.eyeTracking) {
@@ -823,109 +790,29 @@
         }
       }
 
-      let x = tx, y = ty;
-
-      if (antiGravity) {
-        cell.settled = false;
-        stillMoving = true;
-        cell.vy += (-cell.rise - cell.vy) * 1.4 * dt;
-        const swayVx = Math.sin(t * cell.swayF + cell.seed * 6.283) * cell.swayA;
-        cell.vx += (swayVx - cell.vx) * 1.15 * dt;
-
-        if (pres > 0.01) {
-          const dx = cell.px - mx, dy = cell.py - my, d2 = dx * dx + dy * dy;
-          if (d2 < agR2) {
-            const d = Math.sqrt(d2) || 1;
-            const f = (1 - d / agR) * pres;
-            if (cursorMode === "repel") {
-              cell.vx += ((dx / d) * 420 + (-dy / d) * 190) * f * dt;
-              cell.vy += ((dy / d) * 420 + (dx / d) * 190) * f * dt;
-            } else {
-              cell.vx += ((-dx / d) * 260 + (-dy / d) * 340) * f * dt;
-              cell.vy += ((-dy / d) * 260 + (dx / d) * 340) * f * dt;
-            }
-            glow = Math.max(glow, f * 0.55);
-          }
-        }
-
-        for (const rp of rippleWorld) {
-          const radius = rp.age * 420;
-          const rdx = cell.px - rp.x, rdy = cell.py - rp.y, rd = Math.hypot(rdx, rdy);
-          const band = 1 - Math.abs(rd - radius) / 55;
-          if (band > 0) {
-            const k = band * band * (1 - rp.age / 2.5);
-            cell.vx += (rdx / (rd || 1)) * k * 420 * dt;
-            cell.vy += (rdy / (rd || 1)) * k * 420 * dt;
-            glow = Math.max(glow, k);
-          }
-        }
-
-        cell.px += cell.vx * dt;
-        cell.py += cell.vy * dt;
-        cell.angle += cell.va * dt;
-
-        if (cell.px < 4) { cell.px = 4; cell.vx = Math.abs(cell.vx) * 0.72 + 8; }
-        else if (cell.px > W - 8) { cell.px = W - 8; cell.vx = -Math.abs(cell.vx) * 0.72 - 8; }
-        if (cell.py < -14) cell.py = H + 10;
-        else if (cell.py > H + 14) cell.py = -10;
-
-        alpha = Math.min(1, Math.max(alpha, 0.25) * (0.72 + 0.28 * Math.sin(t * 2.4 + cell.seed * 12)));
-        x = cell.px;
-        y = cell.py;
-      } else {
-        if (runPhysics && !cell.settled) {
-          const sdx = tx - cell.px, sdy = ty - cell.py;
-          cell.vx = (cell.vx + sdx * 28 * dt) * springDamp;
-          cell.vy = (cell.vy + sdy * 28 * dt) * springDamp;
-          cell.px += cell.vx * dt;
-          cell.py += cell.vy * dt;
-          cell.angle *= angleDamp;
-          if (Math.abs(sdx) < 0.2 && Math.abs(sdy) < 0.2 && Math.abs(cell.vx) < 1 && Math.abs(cell.vy) < 1 && Math.abs(cell.angle) < 0.01) {
-            cell.px = tx; cell.py = ty; cell.vx = 0; cell.vy = 0; cell.angle = 0; cell.settled = true;
-          } else {
-            stillMoving = true;
-          }
-          x = cell.px;
-          y = cell.py;
-        }
-
-        if (pres > 0.01) {
-          const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
-          if (d2 < R * R) {
-            const d = Math.sqrt(d2) || 1;
-            const f = Math.pow(1 - d2 / (R * R), 2) * pres;
-            if (cursorMode === "repel") {
-              const wave = Math.sin(d * 0.09 - t * 6);
-              const push = wave * f * 4.8 * motion;
-              x += (dx / d) * push;
-              y += (dy / d) * push;
-              glow = Math.max(0, wave) * f * 0.6;
-            } else {
-              const pull = f * 4.2 * motion;
-              const swirl = f * 5.6 * motion;
-              x += (-dx / d) * pull + (-dy / d) * swirl;
-              y += (-dy / d) * pull + (dx / d) * swirl;
-              glow = Math.max(glow, f * 0.65);
-            }
-          }
-        }
-
-        for (const rp of rippleWorld) {
-          const radius = rp.age * 420;
-          const rdx = x - rp.x, rdy = y - rp.y, rd = Math.hypot(rdx, rdy);
-          const band = 1 - Math.abs(rd - radius) / 50;
-          if (band > 0) {
-            const k = band * band * (1 - rp.age / 2.5);
-            x += (rdx / (rd || 1)) * k * 10;
-            y += (rdy / (rd || 1)) * k * 10;
-            glow = Math.max(glow, k);
-          }
+      if (pres > 0.01) {
+        const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
+        if (d2 < R * R) {
+          const d = Math.sqrt(d2) || 1;
+          const f = Math.pow(1 - d2 / (R * R), 2) * pres;
+          const wave = Math.sin(d * 0.09 - t * 6);
+          const push = wave * f * 4.5 * motion;
+          x += (dx / d) * push;
+          y += (dy / d) * push;
+          glow = Math.max(0, wave) * f * 0.6;
         }
       }
 
-      if (pulseLevel > 0.01 && beat > 0.01) {
-        alpha = Math.min(1, alpha * (1 + pulseLevel * beat * 0.16));
-        if (cell.ink > 0.55) glow = Math.max(glow, pulseLevel * beat * 0.22);
+      for (const rp of rippleWorld) {
+        const radius = rp.age * 420;
+        const rdx = x - rp.x, rdy = y - rp.y, rd = Math.hypot(rdx, rdy);
+        const band = 1 - Math.abs(rd - radius) / 50;
+        if (band > 0) {
+          const k = band * band * (1 - rp.age / 2.5);
+          x += (rdx / (rd || 1)) * k * 10;
+          y += (rdy / (rd || 1)) * k * 10;
+          glow = Math.max(glow, k);
+        }
       }
 
       if (ch === " ") continue;
@@ -936,18 +823,9 @@
       }
       const cx = x + halfW;
       const cy = y + halfH;
-      if (cell.angle > 0.015 || cell.angle < -0.015) {
-        ctx.translate(cx, cy);
-        ctx.rotate(cell.angle);
-        ctx.fillText(ch, 0, 0);
-        ctx.rotate(-cell.angle);
-        ctx.translate(-cx, -cy);
-      } else {
-        ctx.fillText(ch, cx, cy);
-      }
-      if (glow > 0.03) glowing.push(ch, cx, cy, glow * (antiGravity ? 0.7 : cell.fade));
+      ctx.fillText(ch, cx, cy);
+      if (glow > 0.03) glowing.push(ch, cx, cy, glow * cell.fade);
     }
-    allSettled = !antiGravity && !stillMoving;
 
     if (controls.glowIntensity > 0.01) {
       ctx.fillStyle = dark ? "#ffffff" : "#000000";
@@ -1385,82 +1263,17 @@
   document.getElementById("btn-theme")?.addEventListener("click", toggleTheme);
   document.getElementById("btn-export")?.addEventListener("click", exportPNG);
 
-  // ---------- Background Music & YouTube Player ----------
+  // ---------- Background Music (0:35 -> 2:36 loop) ----------
   const MUSIC_START = 35; // 0:35
   const MUSIC_END = 156;  // 2:36
   const bgMusic = document.getElementById("bg-music");
   const btnMute = document.getElementById("btn-mute");
   const navMute = document.getElementById("nav-mute");
-  const btnAudioPlay = document.getElementById("btn-audio-play");
-  const audioPlayLabel = document.getElementById("audio-play-label");
-  const btnPulse = document.getElementById("btn-pulse");
-  const btnAntiGravity = document.getElementById("btn-antigravity");
-  const btnCursorMode = document.getElementById("btn-cursor-mode");
-  const cursorModeLabel = document.getElementById("cursor-mode-label");
-  const ytUrlInput = document.getElementById("yt-url-input");
-  const ytLoadBtn = document.getElementById("yt-load-btn");
-  const ytFeedback = document.getElementById("yt-feedback");
-
-  let audioSource = "local"; // "local" | "youtube"
   let musicMuted = false;
   let musicUnlockBound = false;
-  let ytPlayer = null;
-  let ytApiLoading = false;
-  let ytApiReady = false;
-  let ytPlaying = false;
-  let pendingYtId = null;
-  let ytFeedbackTimer = null;
-
-  function showYtFeedback(msg, kind = "info", durationMs = 3600) {
-    if (!ytFeedback) return;
-    clearTimeout(ytFeedbackTimer);
-    ytFeedback.textContent = msg;
-    ytFeedback.classList.remove("is-error", "is-ok");
-    if (kind === "error") ytFeedback.classList.add("is-error");
-    else if (kind === "ok") ytFeedback.classList.add("is-ok");
-    ytFeedback.hidden = !msg;
-    if (msg && durationMs > 0) {
-      ytFeedbackTimer = setTimeout(() => { ytFeedback.hidden = true; }, durationMs);
-    }
-  }
-
-  function extractYouTubeId(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return null;
-    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-    try {
-      const normalized = /^https?:\/\//i.test(s) ? s : `https://${s}`;
-      const u = new URL(normalized);
-      const host = u.hostname.toLowerCase().replace(/^www\./, "");
-      let id = "";
-      if (host === "youtu.be") {
-        id = u.pathname.split("/").filter(Boolean)[0] || "";
-      } else if (
-        host === "youtube.com" ||
-        host === "m.youtube.com" ||
-        host === "music.youtube.com" ||
-        host === "youtube-nocookie.com"
-      ) {
-        id = u.searchParams.get("v") || "";
-        if (!id) {
-          const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
-          if (m) id = m[1];
-        }
-      }
-      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function isAudioPlaying() {
-    if (musicMuted) return false;
-    if (audioSource === "youtube") return ytPlaying;
-    return !!(bgMusic && !bgMusic.paused);
-  }
 
   const updateMusicUI = () => {
-    const title = musicMuted ? "Unmute music (M)" : "Mute music (M)";
+    const title = musicMuted ? "Unmute background music (M)" : "Mute background music (M)";
     if (btnMute) {
       btnMute.setAttribute("aria-pressed", String(musicMuted));
       btnMute.setAttribute("title", title);
@@ -1471,51 +1284,10 @@
       navMute.setAttribute("title", title);
       navMute.setAttribute("aria-label", title);
     }
-    const playing = audioSource === "youtube" ? ytPlaying : !!(bgMusic && !bgMusic.paused);
-    if (audioPlayLabel) audioPlayLabel.textContent = playing ? "Pause" : "Play";
-    if (btnAudioPlay) btnAudioPlay.setAttribute("aria-pressed", String(playing));
-    if (btnPulse) btnPulse.setAttribute("aria-pressed", String(audioPulseEnabled));
   };
 
-  function updatePhysicsUI() {
-    if (btnAntiGravity) {
-      btnAntiGravity.setAttribute("aria-pressed", String(antiGravity));
-      btnAntiGravity.title = antiGravity ? "Reform portrait (G)" : "Release particles in Anti-Gravity mode (G)";
-    }
-    if (cursorModeLabel) cursorModeLabel.textContent = cursorMode === "repel" ? "Repel" : "Swirl";
-    if (btnCursorMode) {
-      btnCursorMode.setAttribute("aria-pressed", String(cursorMode === "attract"));
-    }
-  }
-
-  function toggleAntiGravity() {
-    antiGravity = !antiGravity;
-    if (antiGravity) {
-      allSettled = false;
-      for (const cell of cells) {
-        cell.px = offsetX + cell.c * cellW;
-        cell.py = offsetY + cell.r * cellH;
-        cell.vx = (hash(cell.c, cell.r, 23) - 0.5) * 26;
-        cell.vy = -(14 + cell.seed * 26);
-        cell.settled = false;
-      }
-      showToast("Anti-Gravity ON — Press G to reform", 2200);
-    } else {
-      showToast("Reforming portrait...", 1600);
-    }
-    updatePhysicsUI();
-  }
-
-  function toggleCursorMode(silent = false) {
-    cursorMode = cursorMode === "repel" ? "attract" : "repel";
-    updatePhysicsUI();
-    if (!silent) {
-      showToast(cursorMode === "attract" ? "Cursor: Attract & Swirl" : "Cursor: Repel", 1600);
-    }
-  }
-
   const enforceMusicLoop = () => {
-    if (audioSource !== "local" || !bgMusic || bgMusic.readyState < 1) return;
+    if (!bgMusic || bgMusic.readyState < 1) return;
     const t = bgMusic.currentTime;
     if (t >= MUSIC_END || t < MUSIC_START - 0.5) {
       bgMusic.currentTime = MUSIC_START;
@@ -1529,8 +1301,8 @@
     if (musicUnlockBound) return;
     musicUnlockBound = true;
     const unlock = (e) => {
-      if (audioSource !== "local" || !bgMusic || !bgMusic.paused || musicMuted) return;
-      if (e.target && e.target.closest && e.target.closest("#btn-mute, #nav-mute, #btn-audio-play, #yt-load-btn")) return;
+      if (!bgMusic || !bgMusic.paused || musicMuted) return;
+      if (e.target && e.target.closest && e.target.closest("#btn-mute, #nav-mute")) return;
       if (e.type === "keydown" && e.key && e.key.toLowerCase() === "m") return;
       startBackgroundMusic();
     };
@@ -1539,7 +1311,7 @@
   };
 
   function startBackgroundMusic() {
-    if (audioSource !== "local" || !bgMusic || musicMuted) return;
+    if (!bgMusic || musicMuted) return;
     bgMusic.muted = false;
     if (bgMusic.readyState >= 1) {
       enforceMusicLoop();
@@ -1551,7 +1323,6 @@
     if (playPromise && typeof playPromise.then === "function") {
       playPromise.then(() => {
         enforceMusicLoop();
-        updateMusicUI();
       }).catch(() => {
         bindMusicUnlock();
       });
@@ -1560,13 +1331,7 @@
 
   function toggleMute() {
     musicMuted = !musicMuted;
-    if (audioSource === "youtube" && ytPlayer) {
-      if (musicMuted) ytPlayer.mute?.();
-      else {
-        ytPlayer.unMute?.();
-        ytPlayer.playVideo?.();
-      }
-    } else if (bgMusic) {
+    if (bgMusic) {
       bgMusic.muted = musicMuted;
       if (musicMuted) {
         bgMusic.pause();
@@ -1579,185 +1344,30 @@
     updateMusicUI();
   }
 
-  function togglePlayPause() {
-    if (audioSource === "youtube" && ytPlayer) {
-      if (ytPlaying) ytPlayer.pauseVideo?.();
-      else {
-        if (musicMuted) {
-          musicMuted = false;
-          ytPlayer.unMute?.();
-        }
-        ytPlayer.playVideo?.();
-      }
-    } else if (bgMusic) {
-      if (bgMusic.paused) {
-        musicMuted = false;
-        bgMusic.muted = false;
-        if (bgMusic.readyState >= 1) enforceMusicLoop();
-        bgMusic.volume = 1;
-        bgMusic.play().catch(() => {});
-      } else {
-        bgMusic.pause();
-      }
-    }
-    updateMusicUI();
-  }
-
-  function mountYouTubeVideo(videoId) {
-    audioSource = "youtube";
-    musicMuted = false;
-    if (bgMusic) bgMusic.pause();
-
-    if (ytPlayer && typeof ytPlayer.loadVideoById === "function") {
-      ytPlayer.unMute?.();
-      ytPlayer.loadVideoById(videoId);
-      ytPlayer.playVideo?.();
-      showYtFeedback(`Loaded YouTube track (${videoId})`, "ok", 3000);
-      updateMusicUI();
-      return;
-    }
-    if (!window.YT || typeof window.YT.Player !== "function") {
-      pendingYtId = videoId;
-      ensureYouTubeApi();
-      showYtFeedback("Loading YouTube player...", "info", 5000);
-      return;
-    }
-
-    const vars = {
-      autoplay: 1,
-      controls: 0,
-      modestbranding: 1,
-      rel: 0,
-      playsinline: 1,
-      loop: 1,
-      playlist: videoId,
-    };
-    if (window.location.protocol !== "file:") {
-      vars.origin = window.location.origin;
-    }
-
-    ytPlayer = new window.YT.Player("yt-player", {
-      height: "112",
-      width: "200",
-      videoId,
-      playerVars: vars,
-      events: {
-        onReady: (ev) => {
-          ev.target.unMute?.();
-          ev.target.playVideo?.();
-          showYtFeedback(`Playing YouTube track (${videoId})`, "ok", 3000);
-          updateMusicUI();
-        },
-        onStateChange: (ev) => {
-          const S = window.YT?.PlayerState;
-          if (!S) return;
-          if (ev.data === S.PLAYING) {
-            ytPlaying = true;
-            updateMusicUI();
-          } else if (ev.data === S.PAUSED) {
-            ytPlaying = false;
-            updateMusicUI();
-          } else if (ev.data === S.ENDED) {
-            ev.target.playVideo?.();
-          }
-        },
-        onError: (ev) => {
-          ytPlaying = false;
-          updateMusicUI();
-          if (window.location.protocol === "file:") {
-            showYtFeedback("YouTube embed blocked on file:// — serve via http://localhost.", "error", 6000);
-          } else if (ev.data === 101 || ev.data === 150 || ev.data === 153) {
-            showYtFeedback("This YouTube video blocks external embeds.", "error", 5000);
-          } else {
-            showYtFeedback("Could not play that YouTube video.", "error", 5000);
-          }
-        },
-      },
-    });
-  }
-
-  function ensureYouTubeApi() {
-    if (ytApiReady && window.YT && typeof window.YT.Player === "function") return;
-    if (ytApiLoading) return;
-    ytApiLoading = true;
-    const prevReady = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      ytApiReady = true;
-      if (typeof prevReady === "function") prevReady();
-      if (pendingYtId) {
-        const id = pendingYtId;
-        pendingYtId = null;
-        mountYouTubeVideo(id);
-      }
-    };
-    const tag = document.createElement("script");
-    tag.src = "https://www.youtube.com/iframe_api";
-    tag.async = true;
-    tag.onerror = () => {
-      ytApiLoading = false;
-      if (pendingYtId) {
-        pendingYtId = null;
-        showYtFeedback("Could not load YouTube IFrame API (offline?).", "error", 5000);
-      }
-    };
-    document.head.appendChild(tag);
-  }
-
-  function handleYouTubeLoad() {
-    const raw = ytUrlInput ? ytUrlInput.value : "";
-    const id = extractYouTubeId(raw);
-    if (!id) {
-      showYtFeedback("Invalid YouTube link or 11-char video ID.", "error", 4000);
-      return;
-    }
-    mountYouTubeVideo(id);
-  }
-
   if (bgMusic) {
     bgMusic.volume = 0;
     bgMusic.addEventListener("loadedmetadata", () => {
       bgMusic.currentTime = MUSIC_START;
       bgMusic.volume = 1;
-      if (audioSource === "local" && !musicMuted && bgMusic.paused) startBackgroundMusic();
+      if (!musicMuted && bgMusic.paused) startBackgroundMusic();
     });
     bgMusic.addEventListener("seeked", () => {
       if (bgMusic.currentTime >= MUSIC_START - 0.5 && !musicMuted) {
         bgMusic.volume = 1;
       }
     });
-    bgMusic.addEventListener("play", updateMusicUI);
-    bgMusic.addEventListener("pause", updateMusicUI);
     bgMusic.addEventListener("timeupdate", enforceMusicLoop);
     bgMusic.addEventListener("ended", () => {
-      if (audioSource !== "local") return;
       bgMusic.currentTime = MUSIC_START;
       if (!musicMuted) bgMusic.play().catch(() => {});
     });
     setInterval(() => {
-      if (audioSource === "local" && !musicMuted && !bgMusic.paused) enforceMusicLoop();
+      if (!musicMuted && !bgMusic.paused) enforceMusicLoop();
     }, 120);
   }
-
   btnMute?.addEventListener("click", toggleMute);
   navMute?.addEventListener("click", toggleMute);
-  btnAudioPlay?.addEventListener("click", togglePlayPause);
-  btnPulse?.addEventListener("click", () => {
-    audioPulseEnabled = !audioPulseEnabled;
-    updateMusicUI();
-  });
-  btnAntiGravity?.addEventListener("click", toggleAntiGravity);
-  btnCursorMode?.addEventListener("click", () => toggleCursorMode(false));
-  ytLoadBtn?.addEventListener("click", handleYouTubeLoad);
-  ytUrlInput?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleYouTubeLoad();
-    }
-  });
-
-  ensureYouTubeApi();
   updateMusicUI();
-  updatePhysicsUI();
 
   toast?.addEventListener("click", (e) => {
     if (e.target.closest("[data-cancel-calib]")) cancelCalib();
@@ -1777,20 +1387,18 @@
     if (calib) { calibClick(e.clientX, e.clientY); return; }
     setMouse(e.clientX, e.clientY);
     ripples.push({ x: e.clientX, y: e.clientY, t: (performance.now() - startTime) / 1000 });
-    toggleCursorMode(false);
   });
 
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = e.target && e.target.tagName;
-    if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && (e.target.type === "text" || e.target.type === "search" || e.target.type === "url"))) return;
+    if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && e.target.type === "text")) return;
     const k = e.key.toLowerCase();
     if (k === "t") toggleTheme();
     if (k === "s") exportPNG();
     if (k === "r") replayReveal();
     if (k === "d") toggleDebug();
     if (k === "c") startCalib();
-    if (k === "g") toggleAntiGravity();
     if (k === "m") toggleMute();
     if (k === "escape") {
       if (calib) cancelCalib();
