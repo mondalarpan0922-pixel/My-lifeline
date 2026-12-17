@@ -7,7 +7,7 @@
   <meta name="description" content="Interactive kinetic ASCII portrait studio built with HTML5 Canvas. Transforms photographs into living, breathing typographic art locally in your browser." />
   <meta name="theme-color" content="#050505" />
   <meta name="color-scheme" content="dark light" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <!-- Loading Splash -->
@@ -32,6 +32,18 @@
 
   <!-- Full-Viewport Interactive Canvas -->
   <canvas id="portrait" aria-label="Interactive animated ASCII portrait canvas"></canvas>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropzone" class="dropzone" hidden aria-hidden="true">
+    <div class="dropzone-box">
+      <span class="dropzone-eyebrow">LOCAL CLIENT-SIDE ENGINE</span>
+      <p class="dropzone-title">Drop photograph to render ASCII portrait</p>
+      <p class="dropzone-sub">Decoded privately in your browser. Zero uploads.</p>
+    </div>
+  </div>
+
+  <!-- Hidden File Input -->
+  <input id="picker" type="file" accept="image/*" hidden />
 
   <!-- Top Navigation Header -->
   <header id="topbar" class="topbar" data-ui-chrome>
@@ -62,6 +74,9 @@
       <button type="button" id="nav-workspace" class="nav-btn">Stage</button>
       <button type="button" id="nav-controls" class="nav-btn" aria-expanded="false" aria-controls="controls-panel">Controls</button>
       <button type="button" id="nav-about" class="nav-btn" aria-expanded="false" aria-controls="about-panel">About</button>
+      <label for="picker" class="nav-btn nav-btn-upload" tabindex="0" role="button" aria-label="Upload a photograph">
+        <span>Upload<span class="hide-xs"> Photo</span></span>
+      </label>
     </nav>
   </header>
 
@@ -78,9 +93,12 @@
         <button type="button" id="explore-btn" class="btn btn-primary">
           Enter Portrait Stage
         </button>
+        <label for="picker" class="btn btn-secondary" tabindex="0" role="button">
+          Upload Your Photo
+        </label>
       </div>
       <p class="welcome-hint">
-        Move cursor across the stage · Click for shockwave ripples
+        Drop any image onto the stage · Move cursor across the stage · Click for shockwave ripples
       </p>
     </section>
   </main>
@@ -91,7 +109,11 @@
 
     <div id="workspace-dock" class="workspace-dock" hidden data-ui-chrome aria-label="Portrait stage controls">
       <div class="dock-inner">
-        <button type="button" id="btn-replay" class="dock-btn dock-btn-primary" title="Replay reveal animation (R)">
+        <label for="picker" class="dock-btn dock-btn-primary" tabindex="0" role="button" title="Upload a photograph (U)">
+          <span>Upload</span>
+          <kbd>U</kbd>
+        </label>
+        <button type="button" id="btn-replay" class="dock-btn" title="Replay reveal animation (R)">
           <span>Replay</span>
           <kbd>R</kbd>
         </button>
@@ -275,6 +297,7 @@
       </div>
 
       <div class="panel-actions-grid">
+        <button type="button" id="panel-upload-btn" class="panel-action-btn">Upload Photo (U)</button>
         <button type="button" id="panel-calib-btn" class="panel-action-btn">Calibrate Eyes &amp; Chin (C)</button>
         <button type="button" id="panel-railway-btn" class="panel-action-btn">Load Railway Portrait</button>
         <button type="button" id="panel-sample-btn" class="panel-action-btn">Load Studio Sample</button>
@@ -310,6 +333,7 @@
       <div class="about-block">
         <h3>Keyboard Shortcuts</h3>
         <dl class="shortcut-list">
+          <div><dt><kbd>U</kbd></dt><dd>Upload a photograph from your device</dd></div>
           <div><dt><kbd>C</kbd></dt><dd>Calibrate left eye, right eye, and chin</dd></div>
           <div><dt><kbd>D</kbd></dt><dd>Toggle debug geometry overlay</dd></div>
           <div><dt><kbd>T</kbd></dt><dd>Switch Dark / Paper theme</dd></div>
@@ -324,9 +348,9 @@
 
   <audio id="bg-music" src="assets/bg-music.mp3" preload="auto" playsinline></audio>
 
-  <script src="portrait-config.js?v=16"></script>
-  <script src="railway-portrait.js?v=16" onerror="this.remove()"></script>
+  <script src="portrait-config.js?v=18"></script>
+  <script src="railway-portrait.js?v=18" onerror="this.remove()"></script>
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="engine.js?v=16"></script>
+  <script src="engine.js?v=18"></script>
 </body>
 </html>
