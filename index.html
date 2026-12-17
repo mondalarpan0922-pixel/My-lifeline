@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>MY LIFELINE | Living Typographic Portrait</title>
   <meta name="description" content="Interactive kinetic ASCII portrait studio built with HTML5 Canvas. Transforms photographs into living, breathing typographic art locally in your browser." />
-  <meta name="theme-color" content="#050505" />
+  <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark light" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <!-- Loading Splash -->
@@ -112,51 +112,82 @@
     <div id="toast" class="toast" hidden data-ui-chrome role="status" aria-live="polite"></div>
 
     <div id="workspace-dock" class="workspace-dock" hidden data-ui-chrome aria-label="Portrait stage controls">
-      <div class="dock-inner">
-        <label for="picker" class="dock-btn dock-btn-primary" tabindex="0" role="button" title="Upload a photograph (U)">
-          <span>Upload</span>
-          <kbd>U</kbd>
-        </label>
-        <button type="button" id="btn-replay" class="dock-btn" title="Replay reveal animation (R)">
-          <span>Replay</span>
-          <kbd>R</kbd>
-        </button>
-        <button type="button" id="btn-calib" class="dock-btn" title="Calibrate eyes and chin (C)">
-          <span>Calibrate</span>
-          <kbd>C</kbd>
-        </button>
-        <button type="button" id="btn-debug" class="dock-btn" aria-pressed="false" title="Toggle debug geometry overlay (D)">
-          <span>Debug</span>
-          <kbd>D</kbd>
-        </button>
-        <button type="button" id="btn-theme" class="dock-btn" title="Switch Dark / Paper theme (T)">
-          <span id="theme-label">Dark</span>
-          <kbd>T</kbd>
-        </button>
-        <button type="button" id="btn-controls" class="dock-btn" aria-expanded="false" aria-controls="controls-panel" title="Open engine controls">
-          <span>Tune</span>
-        </button>
-        <label for="audio-picker" class="dock-btn" tabindex="0" role="button" title="Choose your own song (A)">
-          <span>Song</span>
-          <kbd>A</kbd>
-        </label>
-        <button type="button" id="btn-mute" class="dock-btn dock-icon-btn" aria-pressed="false" title="Mute background music (M)" aria-label="Mute background music (M)">
-          <svg class="speaker-icon icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-          </svg>
-          <svg class="speaker-icon icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="22" y1="9" x2="16" y2="15"></line>
-            <line x1="16" y1="9" x2="22" y2="15"></line>
-          </svg>
-          <kbd>M</kbd>
-        </button>
-        <button type="button" id="btn-export" class="dock-btn" title="Export current frame as PNG (S)">
-          <span>Export PNG</span>
-          <kbd>S</kbd>
-        </button>
+      <button type="button" id="btn-dock-toggle" class="dock-toggle-pill" aria-expanded="true" title="Hide or show control bar (H)">
+        <span class="dock-toggle-arrow" aria-hidden="true">▾</span>
+        <span id="dock-toggle-label">Hide Controls</span>
+      </button>
+      <div id="dock-shell" class="dock-shell">
+        <div class="yt-bar" role="region" aria-label="Music controls">
+          <label for="audio-picker" class="dock-btn" tabindex="0" role="button" title="Upload your own song (MP3/WAV/M4A/OGG) (A)">
+            <span>Upload Song</span>
+            <kbd>A</kbd>
+          </label>
+          <input type="text" id="yt-url-input" class="yt-input" placeholder="Paste YouTube URL..." aria-label="Paste YouTube URL or video ID" autocomplete="off" spellcheck="false" />
+          <button type="button" id="yt-load-btn" class="dock-btn dock-btn-primary yt-load-btn" title="Load &amp; play YouTube track">
+            <span>Play / Load</span>
+          </button>
+          <button type="button" id="btn-audio-play" class="dock-btn" aria-pressed="false" title="Play or pause music">
+            <span id="audio-play-label">Pause</span>
+          </button>
+          <button type="button" id="btn-mute" class="dock-btn dock-icon-btn" aria-pressed="false" title="Mute background music (M)" aria-label="Mute background music (M)">
+            <svg class="speaker-icon icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg class="speaker-icon icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="22" y1="9" x2="16" y2="15"></line>
+              <line x1="16" y1="9" x2="22" y2="15"></line>
+            </svg>
+            <kbd>M</kbd>
+          </button>
+          <label class="vol-wrap" for="audio-volume" title="Music volume">
+            <span class="vol-label">Vol</span>
+            <input type="range" id="audio-volume" class="vol-slider" min="0" max="100" value="85" aria-label="Music volume" />
+          </label>
+          <button type="button" id="btn-pulse" class="dock-btn" aria-pressed="true" title="Toggle audio-reactive visualizer pulse">
+            <span>Pulse</span>
+          </button>
+          <span id="yt-feedback" class="yt-feedback" aria-live="polite" hidden></span>
+        </div>
+
+        <div class="dock-inner">
+          <label for="picker" class="dock-btn dock-btn-primary" tabindex="0" role="button" title="Upload a photograph (U)">
+            <span>Upload Photo</span>
+            <kbd>U</kbd>
+          </label>
+          <button type="button" id="btn-antigravity" class="dock-btn" aria-pressed="false" title="Release particles into Anti-Gravity mode (G)">
+            <span>Anti-Gravity</span>
+            <kbd>G</kbd>
+          </button>
+          <button type="button" id="btn-cursor-mode" class="dock-btn" aria-pressed="false" title="Click canvas or press here to switch Repel / Attract &amp; Swirl">
+            <span id="cursor-mode-label">Repel</span>
+          </button>
+          <button type="button" id="btn-replay" class="dock-btn" title="Replay reveal animation (R)">
+            <span>Replay</span>
+            <kbd>R</kbd>
+          </button>
+          <button type="button" id="btn-calib" class="dock-btn" title="Calibrate eyes and chin (C)">
+            <span>Calibrate</span>
+            <kbd>C</kbd>
+          </button>
+          <button type="button" id="btn-debug" class="dock-btn" aria-pressed="false" title="Toggle debug geometry overlay (D)">
+            <span>Debug</span>
+            <kbd>D</kbd>
+          </button>
+          <button type="button" id="btn-theme" class="dock-btn" title="Switch Dark / Paper theme (T)">
+            <span id="theme-label">Dark</span>
+            <kbd>T</kbd>
+          </button>
+          <button type="button" id="btn-controls" class="dock-btn" aria-expanded="false" aria-controls="controls-panel" title="Open engine controls">
+            <span>Tune</span>
+          </button>
+          <button type="button" id="btn-export" class="dock-btn" title="Export current frame as PNG (S)">
+            <span>Export PNG</span>
+            <kbd>S</kbd>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -351,7 +382,10 @@
           <div><dt><kbd>T</kbd></dt><dd>Switch Dark / Paper theme</dd></div>
           <div><dt><kbd>S</kbd></dt><dd>Save current frame as PNG</dd></div>
           <div><dt><kbd>R</kbd></dt><dd>Replay scramble reveal animation</dd></div>
+          <div><dt><kbd>G</kbd></dt><dd>Toggle Anti-Gravity mode / reform portrait</dd></div>
+          <div><dt><kbd>H</kbd></dt><dd>Hide or show bottom control bar</dd></div>
           <div><dt><kbd>M</kbd></dt><dd>Mute / unmute background music</dd></div>
+          <div><dt><kbd>Click</kbd></dt><dd>Ripple + switch Repel / Attract &amp; Swirl</dd></div>
           <div><dt><kbd>ESC</kbd></dt><dd>Cancel calibration / close drawer</dd></div>
         </dl>
       </div>
@@ -359,10 +393,13 @@
   </aside>
 
   <audio id="bg-music" src="assets/bg-music.mp3" preload="auto" playsinline></audio>
+  <div id="yt-player-wrap" class="yt-player-wrap" aria-hidden="true">
+    <div id="yt-player"></div>
+  </div>
 
-  <script src="portrait-config.js?v=19"></script>
-  <script src="railway-portrait.js?v=19" onerror="this.remove()"></script>
+  <script src="portrait-config.js?v=20"></script>
+  <script src="railway-portrait.js?v=20" onerror="this.remove()"></script>
   <script src="my-portrait.js" onerror="this.remove()"></script>
-  <script src="engine.js?v=19"></script>
+  <script src="engine.js?v=20"></script>
 </body>
 </html>
