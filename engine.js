@@ -39,6 +39,9 @@
   let debug = false;
   let sourceKind = "railway";
   let sourceLabel = "Railway Platform Portrait";
+  let isCustomSong = false;
+  let songLabel = "Default (0:35–2:36 loop)";
+  let customAudioUrl = null;
 
   const DEFAULT_CONTROLS = {
     palette: "classic",
@@ -951,11 +954,13 @@
   const themeLabel = document.getElementById("theme-label");
   const telemetrySource = document.getElementById("telemetry-source");
   const telemetryGrid = document.getElementById("telemetry-grid");
+  const telemetrySong = document.getElementById("telemetry-song");
   const btnDebug = document.getElementById("btn-debug");
   const navControls = document.getElementById("nav-controls");
   const btnControls = document.getElementById("btn-controls");
   const navAbout = document.getElementById("nav-about");
   const picker = document.getElementById("picker");
+  const audioPicker = document.getElementById("audio-picker");
 
   let toastTimer = null;
   const showToast = (html, durationMs = 0) => {
@@ -1010,6 +1015,7 @@
   function updateTelemetry() {
     if (telemetrySource) telemetrySource.textContent = `Source: ${sourceLabel}`;
     if (telemetryGrid) telemetryGrid.textContent = `Grid: ${cols} × ${rows} (${cells.length.toLocaleString()} glyphs)`;
+    if (telemetrySong) telemetrySong.textContent = `Song: ${songLabel}`;
     updateStatusUI();
   }
 
@@ -1025,6 +1031,9 @@
       }
       startTime = performance.now();
       build();
+    };
+    img.onerror = () => {
+      showToast("Could not decode that image file. Try JPG, PNG, or WebP.", 3600);
     };
     img.src = src;
   }
@@ -1051,8 +1060,11 @@
     if (enterWorkspace) setMode("workspace");
   }
 
+  const isImageFile = (file) => !!file && ((file.type && file.type.startsWith("image/")) || /\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i.test(file.name || ""));
+  const isAudioFile = (file) => !!file && ((file.type && file.type.startsWith("audio/")) || /\.(mp3|wav|m4a|aac|ogg|opus|flac|weba)$/i.test(file.name || ""));
+
   function loadFile(file) {
-    if (!file || !file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       if (file) showToast("Please choose an image file (JPG, PNG, WebP, etc.).", 3200);
       return;
     }
@@ -1090,7 +1102,10 @@
     e.preventDefault();
     dragDepth = 0;
     if (dropzone) dropzone.hidden = true;
-    loadFile(e.dataTransfer.files[0]);
+    const dropped = e.dataTransfer?.files?.[0];
+    if (!dropped) return;
+    if (isAudioFile(dropped)) loadSongFile(dropped);
+    else loadFile(dropped);
   });
 
   if (picker) {
@@ -1100,11 +1115,19 @@
     });
   }
 
-  document.querySelectorAll('label[for="picker"][role="button"]').forEach((lbl) => {
+  if (audioPicker) {
+    audioPicker.addEventListener("change", () => {
+      if (audioPicker.files[0]) loadSongFile(audioPicker.files[0]);
+      audioPicker.value = "";
+    });
+  }
+
+  document.querySelectorAll('label[for="picker"][role="button"], label[for="audio-picker"][role="button"]').forEach((lbl) => {
     lbl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (picker) picker.click();
+        const target = lbl.getAttribute("for") === "audio-picker" ? audioPicker : picker;
+        if (target) target.click();
       }
     });
   });
@@ -1312,6 +1335,8 @@
   document.getElementById("btn-replay")?.addEventListener("click", replayReveal);
   document.getElementById("btn-calib")?.addEventListener("click", startCalib);
   document.getElementById("panel-upload-btn")?.addEventListener("click", () => picker?.click());
+  document.getElementById("panel-song-btn")?.addEventListener("click", () => audioPicker?.click());
+  document.getElementById("panel-default-song-btn")?.addEventListener("click", resetDefaultSong);
   document.getElementById("panel-calib-btn")?.addEventListener("click", startCalib);
   document.getElementById("panel-railway-btn")?.addEventListener("click", () => {
     if (loadRailwayPortrait(true)) showToast("Railway Platform Portrait loaded.", 2600);
@@ -1324,7 +1349,7 @@
   document.getElementById("btn-theme")?.addEventListener("click", toggleTheme);
   document.getElementById("btn-export")?.addEventListener("click", exportPNG);
 
-  // ---------- Background Music (0:35 -> 2:36 loop) ----------
+  // ---------- Background Music (Default 0:35->2:36 loop + Custom Song Picker) ----------
   const MUSIC_START = 35; // 0:35
   const MUSIC_END = 156;  // 2:36
   const bgMusic = document.getElementById("bg-music");
@@ -1348,7 +1373,7 @@
   };
 
   const enforceMusicLoop = () => {
-    if (!bgMusic || bgMusic.readyState < 1) return;
+    if (isCustomSong || !bgMusic || bgMusic.readyState < 1) return;
     const t = bgMusic.currentTime;
     if (t >= MUSIC_END || t < MUSIC_START - 0.5) {
       bgMusic.currentTime = MUSIC_START;
@@ -1374,7 +1399,9 @@
   function startBackgroundMusic() {
     if (!bgMusic || musicMuted) return;
     bgMusic.muted = false;
-    if (bgMusic.readyState >= 1) {
+    if (isCustomSong) {
+      bgMusic.volume = 1;
+    } else if (bgMusic.readyState >= 1) {
       enforceMusicLoop();
       bgMusic.volume = 1;
     } else {
@@ -1383,11 +1410,56 @@
     const playPromise = bgMusic.play();
     if (playPromise && typeof playPromise.then === "function") {
       playPromise.then(() => {
-        enforceMusicLoop();
+        if (!isCustomSong) enforceMusicLoop();
       }).catch(() => {
         bindMusicUnlock();
       });
     }
+  }
+
+  function loadSongFile(file) {
+    if (!bgMusic || !isAudioFile(file)) {
+      if (file) showToast("Please choose an audio file (MP3, WAV, M4A, OGG, etc.).", 3200);
+      return;
+    }
+    if (customAudioUrl) {
+      URL.revokeObjectURL(customAudioUrl);
+      customAudioUrl = null;
+    }
+    customAudioUrl = URL.createObjectURL(file);
+    isCustomSong = true;
+    songLabel = file.name || "Custom Song";
+    musicMuted = false;
+    bgMusic.loop = true;
+    bgMusic.muted = false;
+    bgMusic.volume = 1;
+    bgMusic.src = customAudioUrl;
+    bgMusic.load();
+    bgMusic.play().catch(() => {});
+    updateMusicUI();
+    updateTelemetry();
+    const safeName = songLabel.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    showToast(`Playing song: <b>${safeName}</b>`, 3200);
+  }
+
+  function resetDefaultSong() {
+    if (!bgMusic) return;
+    if (customAudioUrl) {
+      URL.revokeObjectURL(customAudioUrl);
+      customAudioUrl = null;
+    }
+    isCustomSong = false;
+    songLabel = "Default (0:35–2:36 loop)";
+    musicMuted = false;
+    bgMusic.loop = false;
+    bgMusic.muted = false;
+    bgMusic.volume = 0;
+    bgMusic.src = "assets/bg-music.mp3";
+    bgMusic.load();
+    bgMusic.play().catch(() => {});
+    updateMusicUI();
+    updateTelemetry();
+    showToast("Restored default song (0:35–2:36 loop).", 2600);
   }
 
   function toggleMute() {
@@ -1397,7 +1469,7 @@
       if (musicMuted) {
         bgMusic.pause();
       } else {
-        if (bgMusic.readyState >= 1) enforceMusicLoop();
+        if (!isCustomSong && bgMusic.readyState >= 1) enforceMusicLoop();
         bgMusic.volume = 1;
         bgMusic.play().catch(() => {});
       }
@@ -1408,22 +1480,27 @@
   if (bgMusic) {
     bgMusic.volume = 0;
     bgMusic.addEventListener("loadedmetadata", () => {
-      bgMusic.currentTime = MUSIC_START;
+      if (!isCustomSong) bgMusic.currentTime = MUSIC_START;
       bgMusic.volume = 1;
       if (!musicMuted && bgMusic.paused) startBackgroundMusic();
     });
     bgMusic.addEventListener("seeked", () => {
-      if (bgMusic.currentTime >= MUSIC_START - 0.5 && !musicMuted) {
+      if ((isCustomSong || bgMusic.currentTime >= MUSIC_START - 0.5) && !musicMuted) {
         bgMusic.volume = 1;
       }
     });
     bgMusic.addEventListener("timeupdate", enforceMusicLoop);
     bgMusic.addEventListener("ended", () => {
-      bgMusic.currentTime = MUSIC_START;
+      bgMusic.currentTime = isCustomSong ? 0 : MUSIC_START;
       if (!musicMuted) bgMusic.play().catch(() => {});
     });
+    bgMusic.addEventListener("error", () => {
+      if (isCustomSong) {
+        showToast("Could not play that audio file. Try MP3, WAV, M4A, or OGG.", 3800);
+      }
+    });
     setInterval(() => {
-      if (!musicMuted && !bgMusic.paused) enforceMusicLoop();
+      if (!isCustomSong && !musicMuted && !bgMusic.paused) enforceMusicLoop();
     }, 120);
   }
   btnMute?.addEventListener("click", toggleMute);
@@ -1461,6 +1538,7 @@
     if (k === "d") toggleDebug();
     if (k === "c") startCalib();
     if (k === "u") picker?.click();
+    if (k === "a") audioPicker?.click();
     if (k === "m") toggleMute();
     if (k === "escape") {
       if (calib) cancelCalib();
